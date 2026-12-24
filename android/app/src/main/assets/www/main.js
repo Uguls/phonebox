@@ -13,6 +13,7 @@ import { newYearFireworks } from './fireworks.js';
 import { showFinishCard, closeTopFinishCard } from './finish-card.js';
 import { watchOtherPcs } from './other-pcs.js';
 import { notifyVoice, stopNotifyVoice } from './notify-voice.js';
+import { activeQuotaWindow } from './quota-active-hours.js';
 import { cached } from './widgets/helpers.js';
 import './widgets/basic.js';
 import { closeFolder, folderGlyph, isFolder, openFolder } from './folder.js';
@@ -240,12 +241,30 @@ export const agentClock = () => (stateTs && stateTsAt ? stateTs + (Date.now() - 
 // the largest difference is the right one, and a new one counts only when a second state agrees with it.
 let clockSkew = 0, clockSkewSeen = null;
 let clockZone = null;              // the computer's UTC offset in minutes, and the next change of it: { min, next: { at, min } }
+let quotaClockReady = false;
+const observedOffsetChanges = [];  // Only changes advertised and then seen during this panel session.
+const validOffset = (min) => Number.isInteger(min) && Math.abs(min) < 1440;
+const validClockChange = (change) => Number.isSafeInteger(change?.at) && validOffset(change.min);
 function learnClock(s) {
   const now = Date.now(), seen = s.ts - now;
   if (Number.isFinite(seen)) {
-    if (Math.abs(seen - clockSkew) <= 2000) clockSkew = Math.max(clockSkew, seen);
-    else if (clockSkewSeen !== null && Math.abs(seen - clockSkewSeen) <= 2000) clockSkew = Math.max(seen, clockSkewSeen);
+    if (Math.abs(seen - clockSkew) <= 2000) {
+      clockSkew = Math.max(clockSkew, seen);
+      quotaClockReady = true;
+    } else if (clockSkewSeen !== null && Math.abs(seen - clockSkewSeen) <= 2000) {
+      clockSkew = Math.max(seen, clockSkewSeen);
+      quotaClockReady = true;
+    }
     clockSkewSeen = seen;
+  }
+  const previous = clockZone?.next;
+  if (!validOffset(s.utcOffset)) observedOffsetChanges.length = 0;
+  else if (clockZone?.min !== s.utcOffset) {
+    if (validOffset(clockZone?.min) && validClockChange(previous) && previous.min === s.utcOffset && previous.at <= s.ts
+      && previous.at > (observedOffsetChanges[observedOffsetChanges.length - 1]?.at ?? -Infinity)) {
+      observedOffsetChanges.push({ at: previous.at, before: clockZone.min, min: previous.min });
+      if (observedOffsetChanges.length > 32) observedOffsetChanges.shift();
+    } else observedOffsetChanges.length = 0;
   }
   clockZone = Number.isFinite(s.utcOffset) ? { min: s.utcOffset, next: s.utcOffsetNext || null } : null;
 }
@@ -2412,14 +2431,47 @@ export function fmtReset(ts, dateOnly = false) {
 export function paceInfo(l) {
   if (!l.resetsAt || !l.windowSec) return null;
   const win = l.windowSec * 1000;
-  const left = l.resetsAt - clockNow();
+  const now = clockNow();
+  const left = l.resetsAt - now;
   const elapsed = Math.min(1, Math.max(0, 1 - left / win));
+  if (cfg.codexBar?.activeHours?.enabled === true && win >= 604_800_000) {
+    const active = activePaceInfo(l, now, win, elapsed);
+    if (active) return active;
+  }
   if (l.percent >= 100) return { elapsed, cls: 'over', text: t('pace.limitReached') };
   if (elapsed < 0.04 || l.percent < 1) return { elapsed, cls: 'calm', text: t('pace.plentyLeft') };
   const rate = l.percent / (elapsed * win);          // % per ms
   const msTo100 = (100 - l.percent) / rate;
   if (msTo100 < left) return { elapsed, cls: 'over', text: t('pace.fullIn', { dur: fmtDur(msTo100) }) };
   const diff = l.percent - elapsed * 100;
+  if (diff > 10) return { elapsed, cls: 'fast', text: t('pace.ahead') };
+  if (diff < -10) return { elapsed, cls: 'calm', text: t('pace.plentyLeft') };
+  return { elapsed, cls: '', text: t('pace.onPace') };
+}
+
+function activePaceInfo(l, now, win, legacyElapsed) {
+  const { percent, resetsAt } = l;
+  const from = resetsAt - win;
+  if (!quotaClockReady || !validOffset(clockZone?.min) || !Number.isFinite(percent)
+    || !Number.isSafeInteger(win) || !Number.isSafeInteger(resetsAt) || resetsAt <= 0
+    || Math.max(Math.abs(from), resetsAt) > 8.64e15) return null;
+  const next = validClockChange(clockZone.next) ? clockZone.next : null;
+  const window = activeQuotaWindow(from, resetsAt, now, cfg.codexBar.activeHours, { min: clockZone.min, next }, observedOffsetChanges);
+  if (!window) return null;
+  const total = window.elapsed + window.remaining;
+  const elapsed = total > 0 ? window.elapsed / total : legacyElapsed;
+  if (percent >= 100) return { elapsed, cls: 'over', text: t('pace.limitReached') };
+  if (!window.elapsed || elapsed < 0.04 || percent < 1 || now >= resetsAt)
+    return { elapsed, cls: 'calm', text: t('pace.plentyLeft') };
+
+  const needed = window.elapsed * (100 - percent) / percent;
+  const tolerance = Number.EPSILON * total * 4;
+  if (needed < window.remaining - tolerance) {
+    const at = window.at(needed);
+    if (at !== null && at >= now && at < resetsAt)
+      return { elapsed, cls: 'over', text: t('pace.fullIn', { dur: fmtDur(at - now) }) };
+  }
+  const diff = percent - elapsed * 100;
   if (diff > 10) return { elapsed, cls: 'fast', text: t('pace.ahead') };
   if (diff < -10) return { elapsed, cls: 'calm', text: t('pace.plentyLeft') };
   return { elapsed, cls: '', text: t('pace.onPace') };
