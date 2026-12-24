@@ -32,7 +32,7 @@ export function activeQuotaWindow(from, to, now, schedule, zone, observed) {
     return total;
   };
 
-  const changes = zone.next ? [...observed, { at: zone.next.at, before: zone.min, min: zone.next.min }] : observed;
+  const changes = zone.changes ?? (zone.next ? [...observed, { at: zone.next.at, before: zone.min, min: zone.next.min }] : observed);
   let begin = from, offset = changes[0]?.before ?? zone.min;
   let elapsed = 0, remaining = 0;
   const future = [];

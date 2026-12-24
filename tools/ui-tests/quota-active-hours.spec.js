@@ -181,7 +181,7 @@ test('seven-day eligibility, forecasts, and the unchanged calculation with activ
   expect(result.longer.slice(1).every(p => p.elapsed > 0 && p.elapsed < 0.2)).toBe(true);
 });
 
-test('the PC offset and observed DST transition are used with the display zone switch in either position', async ({ page }) => {
+test('the PC offset and DST transition are used on first connection and with either display zone', async ({ page }) => {
   const switchAt = Date.parse('2026-03-08T10:00:00Z');
   const now = switchAt + HOUR;
   await page.clock.install({ time: new Date(now - 60_000) });
@@ -192,9 +192,16 @@ test('the PC offset and observed DST transition are used with the display zone s
     const { cfg, paceInfo, applyState } = m;
     cfg.codexBar = { ...cfg.codexBar, activeHours: { enabled: true, days: ['sun'], start: '00:00', end: '09:00' } };
     const limit = { resetsAt: switchAt - 3 * HOUR + WEEK, windowSec: WEEK / 1000, percent: 10 };
-    const state = (ts, utcOffset, utcOffsetNext = null) => applyState({ ...m.D.state, ts, utcOffset, utcOffsetNext, events: [] });
+    const state = (ts, utcOffset, utcOffsetNext = null, utcOffsetChanges = undefined) =>
+      applyState({ ...m.D.state, ts, utcOffset, utcOffsetNext, utcOffsetChanges, events: [] });
+    const fall = Date.parse('2026-11-01T09:00:00Z');
+    state(now, -420, { at: fall, min: -480 }, [{ at: switchAt, before: -480, min: -420 }, { at: fall, before: -420, min: -480 }]);
+    cfg.display.computerTimeZone = false;
+    const firstDisplayOff = paceInfo(limit);
+    cfg.display.computerTimeZone = true;
+    const firstDisplayOn = paceInfo(limit);
     state(now, -420);
-    const newConnection = paceInfo(limit).elapsed;
+    const oldAgentFirstConnection = paceInfo(limit).elapsed;
     state(switchAt - HOUR, -480, { at: switchAt, min: -420 });
     state(now, -420);
     cfg.display.computerTimeZone = false;
@@ -205,9 +212,38 @@ test('the PC offset and observed DST transition are used with the display zone s
     const stale = paceInfo(limit).elapsed;
     state(now, 330);
     const changed = paceInfo(limit).elapsed;
-    return { newConnection, displayOff, displayOn, stale, changed };
+    return { firstDisplayOff, firstDisplayOn, oldAgentFirstConnection, displayOff, displayOn, stale, changed };
   }, { now, switchAt, HOUR, WEEK });
-  expect(markers).toEqual({ newConnection: 4 / 9, displayOff: 3 / 8, displayOn: 3 / 8, stale: 3 / 8, changed: 0 });
+  expect(markers.firstDisplayOff.elapsed).toBe(3 / 8);
+  expect(markers.firstDisplayOn).toEqual(markers.firstDisplayOff);
+  expect(markers).toMatchObject({ oldAgentFirstConnection: 4 / 9, displayOff: 3 / 8, displayOn: 3 / 8, stale: 3 / 8, changed: 0 });
+});
+
+test('does not report exhaustion without elapsed active time or a forecast without remaining active time', async ({ page }) => {
+  const now = Date.parse('2026-03-08T11:00:00Z');
+  await page.clock.install({ time: new Date(now - 60_000) });
+  await page.clock.pauseAt(new Date(now));
+  await page.goto('/panel/');
+  const result = await page.evaluate(async ({ now, HOUR, WEEK }) => {
+    const { cfg, paceInfo, applyState, D } = await import('/panel/main.js');
+    applyState({ ...D.state, ts: now, utcOffset: -420, utcOffsetNext: null, events: [],
+      utcOffsetChanges: [{ at: now - HOUR, before: -480, min: -420 }] });
+    const getPace = (days, start, end, percent) => {
+      cfg.codexBar = { ...cfg.codexBar, activeHours: { enabled: true, days, start, end } };
+      return paceInfo({ resetsAt: now + 13 * HOUR, windowSec: WEEK / 1000, percent });
+    };
+    return {
+      beforeFirstShift: getPace(['sun'], '09:00', '12:00', 100),
+      skippedShift: getPace(['sun'], '02:00', '03:00', 100),
+      afterLastShift: getPace(['sun'], '00:00', '01:00', 90),
+      afterLastShiftAtLimit: getPace(['sun'], '00:00', '01:00', 100),
+    };
+  }, { now, HOUR, WEEK });
+  expect(result.beforeFirstShift).toMatchObject({ elapsed: 0, cls: 'calm' });
+  expect(result.skippedShift).toMatchObject({ cls: 'calm', text: result.beforeFirstShift.text });
+  expect(Number.isFinite(result.skippedShift.elapsed)).toBe(true);
+  expect(result.afterLastShift).toEqual({ elapsed: 1, cls: '', text: 'On pace' });
+  expect(result.afterLastShiftAtLimit).toEqual({ elapsed: 1, cls: 'over', text: 'Limit reached' });
 });
 
 test('share the active marker across quota cards and bars and leave the short limit on elapsed time', async ({ page }) => {
