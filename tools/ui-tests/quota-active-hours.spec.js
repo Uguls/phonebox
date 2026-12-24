@@ -319,11 +319,13 @@ test('the settings search and the schedule are translated in all supported langu
       .flatMap(([language, dict]) => keys.filter(key => !dict[key] || (language !== 'en' && dict[key] === STRINGS.en[key]))
         .map(key => `${language}:${key}`)) };
   });
-  expect(missing).toEqual({ languages: 25, keys: 9, missing: [] });
+  expect(missing).toEqual({ languages: 25, keys: 11, missing: [] });
   await page.locator('#quotaActiveEnabled').check();
   await page.locator('#quotaActiveStart').fill('22:00');
   await page.getByRole('combobox', { name: 'Language', exact: true }).first().selectOption('ko');
   await expect(page.locator('#quotaActiveHoursTitle')).toHaveText('활동 시간');
+  await expect(page.locator('label[for="quotaActiveStart"]')).toHaveText('시작 시간');
+  await expect(page.locator('label[for="quotaActiveEnd"]')).toHaveText('종료 시간');
   await expect(page.locator('#quotaActiveStart')).toHaveValue('22:00');
   await expect(page.locator('#quotaActiveDays button').first()).toHaveText('월');
   await page.locator('#idxFilter').fill('활동 시간');
