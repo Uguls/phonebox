@@ -4204,7 +4204,8 @@ function optionField(w, o, onValChange, stack) {
         delete w.options.hiddenLimits;
         if (onValChange) onValChange('hiddenLimits', undefined); else { changed(); renderCanvas(); }
       };
-      const limitRows = (id, title) => {
+      let follow;
+      const limitRows = (id, title, parentTick) => {
         const live = limitsByCard.get(id) || new Set();
         const saved = hiddenLimits()[id];
         const hidden = new Set(Array.isArray(saved) ? saved : []);
@@ -4215,7 +4216,14 @@ function optionField(w, o, onValChange, stack) {
           const row = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !hidden.has(name),
             onchange: (e) => {
               toggleLimit(id, name, e.target.checked);
-              if (!live.has(name)) row.remove();
+              if (live.has(name)) return;
+              // Restoring a missing label removes its row. Keep keyboard users in the same group.
+              if (e.target === document.activeElement) {
+                const next = row.nextElementSibling?.querySelector('input') || row.previousElementSibling?.querySelector('input');
+                const fallback = parentTick.disabled ? follow : parentTick;
+                (next || fallback).focus();
+              }
+              row.remove();
             } }), name, live.has(name) ? null : h('span', { class: 'hint' }, t('s.quotas.missingLimit')));
           group.append(row);
         }
@@ -4268,7 +4276,7 @@ function optionField(w, o, onValChange, stack) {
           }
           const expanded = limitPicker && checked;
           const label = h('label', { class: expanded ? 'check quota-parent' : 'check' }, tick, l);
-          return expanded ? [label, limitRows(k, l)] : [label];
+          return expanded ? [label, limitRows(k, l, tick)] : [label];
         }));
       };
       // Accounts the agent may leave out of /api/quotas: one hidden in every widget is not read, so it isn't listed there,
@@ -4319,7 +4327,7 @@ function optionField(w, o, onValChange, stack) {
       if (canFollow) {
         // ticked: the widget has no list and shows what AI quotas › Tracked AI services lists; unticked: its own list,
         // starting from the shared one, which the boxes below then edit
-        const follow = h('input', { type: 'checkbox', checked: following(), onchange: (e) => {
+        follow = h('input', { type: 'checkbox', checked: following(), onchange: (e) => {
           if (e.target.checked) {
             const { providers: _, ...rest } = w.options || {};
             w.options = rest;

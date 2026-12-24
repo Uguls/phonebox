@@ -131,8 +131,9 @@ test('CodexBar retains missing labels until checked and restores choices after r
     hiddenLimits: { antigravity: ['Old', names[1]] } }, [provider(names)]);
   const old = picker.getByRole('checkbox', { name: /Old/ });
   await expect(picker.getByRole('checkbox', { name: names[1] })).not.toBeChecked();
-  await old.click();
+  await old.press('Space');
   await expect(old).toHaveCount(0);
+  await expect(picker.getByRole('checkbox', { name: names[5] })).toBeFocused();
   expect((await options(page)).hiddenLimits).toEqual({ antigravity: [names[1]] });
   const parent = picker.locator('input[value="antigravity"]');
   await parent.click();
@@ -141,6 +142,13 @@ test('CodexBar retains missing labels until checked and restores choices after r
   const choice = picker.getByRole('checkbox', { name: names[1] });
   await expect(choice).not.toBeChecked();
   await choice.check();
+  expect((await options(page)).hiddenLimits).toBeUndefined();
+});
+
+test('removing the only missing limit returns focus to the provider', async ({ page }) => {
+  const picker = await editor(page, 'quotas', { providers: ['antigravity'], hiddenLimits: { antigravity: ['Old'] } }, []);
+  await picker.getByRole('checkbox', { name: /Old/ }).press('Space');
+  await expect(picker.locator('input[value="antigravity"]')).toBeFocused();
   expect((await options(page)).hiddenLimits).toBeUndefined();
 });
 
