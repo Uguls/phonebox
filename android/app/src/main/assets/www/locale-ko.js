@@ -133,7 +133,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "panel.connecting": "연결 중…",
       "panel.computerNotConnected": "컴퓨터가 연결되지 않았습니다",
       "panel.wake": "PC를 깨우기",
-      "panel.waking": "화면 깨우는 중…",
+      "panel.waking": "PC 깨우는 중…",
       "panel.wakeFailed": "PC의 네트워크에서만 작동하며, BIOS 및 어댑터 설정을 확인합니다(PhoneBox 가이드: Wake-on- LAN).",
       "panel.offlineHelp": "뭐야? PhoneBox 에이전트가 실행 중인가요? USB 케이블 또는 쌍 Wi-Fi: 에 있는 PhoneBox 컴퓨터의 설정을 선택 Wi-Fi & Tailscale 핸드폰을 페어링 Wi-Fi 그리고 스캔 QR 이 핸드폰의 카메라로 코드를 스캔합니다.",
       "panel.webviewWarn": "오래된 WebView — 업데이트 Android 시스템 WebView 또는 위젯이 제대로 확장되도록 Google Chrome.",

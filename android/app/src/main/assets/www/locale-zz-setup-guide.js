@@ -689,7 +689,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.guide.usbAllow": "핸드폰이 기다리고 있습니다. USB 디버깅 질문에서 허용을 누르세요.",
       "s.guide.appMissing": "핸드폰에 아직 PhoneBox 앱이 없습니다.",
       "s.guide.installing": "핸드폰 앱을 설치하는 중입니다. 핸드폰에서 물으면 허용하세요.",
-      "s.guide.usbSteps": "핸드폰에서 설정 › 핸드폰 정보의 빌드 번호를 일곱 번 누르고, 개발자 옵션에서 USB 디버깅을 켠 다음, 데이터 케이블로 연결하고 허용을 누르세요. Xiaomi, Redmi, POCO 핸드폰은 스위치 두 개를 더 켜고 다시 시작해야 합니다(SETUP.md 참고).",
+      "s.guide.usbSteps": "핸드폰에서 설정 › 휴대전화 정보 › 빌드 번호를 일곱 번 누르고, 개발자 옵션에서 USB 디버깅을 켠 다음, 데이터 케이블로 연결하고 허용을 누르세요. Xiaomi, Redmi, POCO 핸드폰은 스위치 두 개를 더 켜고 다시 시작해야 합니다(SETUP.md 참고).",
       "s.guide.wifiText": "첫 번째 QR 코드로 핸드폰에 앱을 설치한 뒤 두 번째 코드를 스캔하세요(또는 앱에서 페어링 링크 붙여넣기를 사용하세요). 먼저 Wi-Fi 페어링을 켜야 합니다.",
       "s.guide.wifiOn": "Wi-Fi 페어링 켜기",
       "s.guide.wifiAsk": "Wi-Fi를 켜고 설정을 저장한 뒤 에이전트를 잠시 다시 시작합니다. 페이지가 새로 고쳐지고 페어링 코드가 표시됩니다.",
