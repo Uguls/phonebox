@@ -240,16 +240,11 @@ export const agentClock = () => (stateTs && stateTsAt ? stateTs + (Date.now() - 
 // How far the computer's clock is from the phone's, kept steady: a state that arrives late looks like a slow clock, so
 // the largest difference is the right one, and a new one counts only when a second state agrees with it.
 let clockSkew = 0, clockSkewSeen = null;
-let clockZone = null;              // the computer's UTC offset in minutes, next change, and optional transition timeline
+let clockZone = null;              // the computer's UTC offset in minutes, and the next change of it: { min, next: { at, min } }
 let quotaClockReady = false;
-const observedOffsetChanges = [];  // Fallback for agents that send only the next change.
+const observedOffsetChanges = [];  // Only changes advertised and then seen during this panel session.
 const validOffset = (min) => Number.isInteger(min) && Math.abs(min) < 1440;
 const validClockChange = (change) => Number.isSafeInteger(change?.at) && validOffset(change.min);
-function clockChanges(changes) {
-  if (!Array.isArray(changes) || !changes.every((change, i) => validClockChange(change) && validOffset(change.before)
-    && (!i || (changes[i - 1].at < change.at && changes[i - 1].min === change.before)))) return null;
-  return changes;
-}
 function learnClock(s) {
   const now = Date.now(), seen = s.ts - now;
   if (Number.isFinite(seen)) {
@@ -263,8 +258,7 @@ function learnClock(s) {
     clockSkewSeen = seen;
   }
   const previous = clockZone?.next;
-  const changes = clockChanges(s.utcOffsetChanges);
-  if (changes || !validOffset(s.utcOffset)) observedOffsetChanges.length = 0;
+  if (!validOffset(s.utcOffset)) observedOffsetChanges.length = 0;
   else if (clockZone?.min !== s.utcOffset) {
     if (validOffset(clockZone?.min) && validClockChange(previous) && previous.min === s.utcOffset && previous.at <= s.ts
       && previous.at > (observedOffsetChanges[observedOffsetChanges.length - 1]?.at ?? -Infinity)) {
@@ -272,7 +266,7 @@ function learnClock(s) {
       if (observedOffsetChanges.length > 32) observedOffsetChanges.shift();
     } else observedOffsetChanges.length = 0;
   }
-  clockZone = Number.isFinite(s.utcOffset) ? { min: s.utcOffset, next: s.utcOffsetNext || null, changes } : null;
+  clockZone = Number.isFinite(s.utcOffset) ? { min: s.utcOffset, next: s.utcOffsetNext || null } : null;
 }
 /** The current moment by the computer's clock when the phone's is more than a few seconds off, else by the phone's. */
 export const clockNow = () => Date.now() + (Math.abs(clockSkew) > 5000 ? clockSkew : 0);
@@ -2462,8 +2456,7 @@ function activePaceInfo(l, now, win, legacyElapsed) {
     || !Number.isSafeInteger(win) || !Number.isSafeInteger(resetsAt) || resetsAt <= 0
     || Math.max(Math.abs(from), resetsAt) > 8.64e15) return null;
   const next = validClockChange(clockZone.next) ? clockZone.next : null;
-  const window = activeQuotaWindow(from, resetsAt, now, cfg.codexBar.activeHours,
-    { min: clockZone.min, next, changes: clockZone.changes }, observedOffsetChanges);
+  const window = activeQuotaWindow(from, resetsAt, now, cfg.codexBar.activeHours, { min: clockZone.min, next }, observedOffsetChanges);
   if (!window) return null;
   const total = window.elapsed + window.remaining;
   const elapsed = total > 0 ? window.elapsed / total : legacyElapsed;

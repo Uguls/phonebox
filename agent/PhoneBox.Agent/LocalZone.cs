@@ -4,28 +4,25 @@ namespace PhoneBox.Agent;
 internal static class LocalZone
 {
     private const long LookAgainMs = 60_000;
-    private const int LookAroundDays = 366;
+    private const int LookAheadDays = 366;
 
-    /// <summary>Minutes ahead of UTC now, the next change, and the computer's offset changes within a year either side.</summary>
-    internal sealed record Offset(int Minutes, Change? Next, IReadOnlyList<OffsetChange> Changes);
+    /// <summary>Minutes ahead of UTC now, daylight saving time included, and the next moment that changes (null: not within a year).</summary>
+    internal sealed record Offset(int Minutes, Change? Next);
     /// <summary>From <paramref name="At"/> (unix ms) on, the clock is <paramref name="Min"/> minutes ahead of UTC.</summary>
     internal sealed record Change(long At, int Min);
-    internal sealed record OffsetChange(long At, int Before, int Min);
 
-    private static (long Looked, DateTimeOffset Clock, Offset Value)? _last;
+    private static (long Looked, Offset Value)? _last;
     private static readonly Lock Gate = new();
 
-    internal static Offset Now(DateTimeOffset now)
+    internal static Offset Now()
     {
         lock (Gate)
         {
-            var tick = Environment.TickCount64;
-            if (_last is { } last && tick - last.Looked < LookAgainMs && now >= last.Clock
-                && now - last.Clock < TimeSpan.FromMilliseconds(LookAgainMs)
-                && (last.Value.Next is null || now.ToUnixTimeMilliseconds() < last.Value.Next.At)) return last.Value;
+            var now = Environment.TickCount64;
+            if (_last is { } l && now - l.Looked < LookAgainMs) return l.Value;
             TimeZoneInfo.ClearCachedData();
-            var value = At(TimeZoneInfo.Local, now);
-            _last = (tick, now, value);
+            var value = At(TimeZoneInfo.Local, DateTimeOffset.UtcNow);
+            _last = (now, value);
             return value;
         }
     }
@@ -33,30 +30,20 @@ internal static class LocalZone
     // asked of the zone day by day, not read from its rules: those look different on each system
     internal static Offset At(TimeZoneInfo zone, DateTimeOffset now)
     {
-        const long day = 86_400;
-        int Min(long seconds) => (int)Math.Round(zone.GetUtcOffset(DateTimeOffset.FromUnixTimeSeconds(seconds)).TotalMinutes);
-        var center = now.ToUnixTimeSeconds();
-        var start = center - LookAroundDays * day;
-        var end = center + LookAroundDays * day;
-        var offset = Min(start);
-        var changes = new List<OffsetChange>();
-        Change? next = null;
-        for (var sample = start + day; sample <= end; sample += day)
+        int Min(DateTimeOffset t) => (int)Math.Round(zone.GetUtcOffset(t).TotalMinutes);
+        now = DateTimeOffset.FromUnixTimeSeconds(now.ToUnixTimeSeconds());
+        var current = Min(now);
+        for (var day = 1; day <= LookAheadDays; day++)
         {
-            var then = Min(sample);
-            if (then == offset) continue;
-            var before = sample - day;
-            var after = sample;
+            if (Min(now.AddDays(day)) == current) continue;
+            long before = now.AddDays(day - 1).ToUnixTimeSeconds(), after = now.AddDays(day).ToUnixTimeSeconds();
             while (after - before > 1)
             {
                 var middle = before + (after - before) / 2;
-                if (Min(middle) == offset) before = middle; else after = middle;
+                if (Min(DateTimeOffset.FromUnixTimeSeconds(middle)) == current) before = middle; else after = middle;
             }
-            var at = after * 1000;
-            changes.Add(new(at, offset, then));
-            if (after > center && next is null) next = new(at, then);
-            offset = then;
+            return new(current, new(after * 1000, Min(DateTimeOffset.FromUnixTimeSeconds(after))));
         }
-        return new(Min(center), next, changes);
+        return new(current, null);
     }
 }

@@ -181,7 +181,7 @@ test('seven-day eligibility, forecasts, and the unchanged calculation with activ
   expect(result.longer.slice(1).every(p => p.elapsed > 0 && p.elapsed < 0.2)).toBe(true);
 });
 
-test('the PC offset and DST transition are used on first connection and with either display zone', async ({ page }) => {
+test('uses the current PC offset on first connection and applies observed DST changes regardless of display zone', async ({ page }) => {
   const switchAt = Date.parse('2026-03-08T10:00:00Z');
   const now = switchAt + HOUR;
   await page.clock.install({ time: new Date(now - 60_000) });
@@ -192,18 +192,16 @@ test('the PC offset and DST transition are used on first connection and with eit
     const { cfg, paceInfo, applyState } = m;
     cfg.codexBar = { ...cfg.codexBar, activeHours: { enabled: true, days: ['sun'], start: '00:00', end: '09:00' } };
     const limit = { resetsAt: switchAt - 3 * HOUR + WEEK, windowSec: WEEK / 1000, percent: 10 };
-    const state = (ts, utcOffset, utcOffsetNext = null, utcOffsetChanges = undefined) =>
-      applyState({ ...m.D.state, ts, utcOffset, utcOffsetNext, utcOffsetChanges, events: [] });
-    const fall = Date.parse('2026-11-01T09:00:00Z');
-    state(now, -420, { at: fall, min: -480 }, [{ at: switchAt, before: -480, min: -420 }, { at: fall, before: -420, min: -480 }]);
+    const state = (ts, utcOffset, utcOffsetNext = null) =>
+      applyState({ ...m.D.state, ts, utcOffset, utcOffsetNext, events: [] });
+    const fall = { at: Date.parse('2026-11-01T09:00:00Z'), min: -480 };
+    state(now, -420, fall);
     cfg.display.computerTimeZone = false;
     const firstDisplayOff = paceInfo(limit);
     cfg.display.computerTimeZone = true;
     const firstDisplayOn = paceInfo(limit);
-    state(now, -420);
-    const oldAgentFirstConnection = paceInfo(limit).elapsed;
     state(switchAt - HOUR, -480, { at: switchAt, min: -420 });
-    state(now, -420);
+    state(now, -420, fall);
     cfg.display.computerTimeZone = false;
     const displayOff = paceInfo(limit).elapsed;
     cfg.display.computerTimeZone = true;
@@ -212,11 +210,11 @@ test('the PC offset and DST transition are used on first connection and with eit
     const stale = paceInfo(limit).elapsed;
     state(now, 330);
     const changed = paceInfo(limit).elapsed;
-    return { firstDisplayOff, firstDisplayOn, oldAgentFirstConnection, displayOff, displayOn, stale, changed };
+    return { firstDisplayOff, firstDisplayOn, displayOff, displayOn, stale, changed };
   }, { now, switchAt, HOUR, WEEK });
-  expect(markers.firstDisplayOff.elapsed).toBe(3 / 8);
+  expect(markers.firstDisplayOff.elapsed).toBe(4 / 9);
   expect(markers.firstDisplayOn).toEqual(markers.firstDisplayOff);
-  expect(markers).toMatchObject({ oldAgentFirstConnection: 4 / 9, displayOff: 3 / 8, displayOn: 3 / 8, stale: 3 / 8, changed: 0 });
+  expect(markers).toMatchObject({ displayOff: 3 / 8, displayOn: 3 / 8, stale: 3 / 8, changed: 0 });
 });
 
 test('does not report exhaustion without elapsed active time or a forecast without remaining active time', async ({ page }) => {
@@ -226,8 +224,9 @@ test('does not report exhaustion without elapsed active time or a forecast witho
   await page.goto('/panel/');
   const result = await page.evaluate(async ({ now, HOUR, WEEK }) => {
     const { cfg, paceInfo, applyState, D } = await import('/panel/main.js');
-    applyState({ ...D.state, ts: now, utcOffset: -420, utcOffsetNext: null, events: [],
-      utcOffsetChanges: [{ at: now - HOUR, before: -480, min: -420 }] });
+    const switchAt = now - HOUR;
+    applyState({ ...D.state, ts: switchAt - 1, utcOffset: -480, utcOffsetNext: { at: switchAt, min: -420 }, events: [] });
+    applyState({ ...D.state, ts: now, utcOffset: -420, utcOffsetNext: null, events: [] });
     const getPace = (days, start, end, percent) => {
       cfg.codexBar = { ...cfg.codexBar, activeHours: { enabled: true, days, start, end } };
       return paceInfo({ resetsAt: now + 13 * HOUR, windowSec: WEEK / 1000, percent });
