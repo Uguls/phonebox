@@ -9562,7 +9562,7 @@ function activeHoursError(schedule) {
 }
 
 function bindActiveHours() {
-  const schedule = cfg.codexBar.activeHours;
+  const schedule = cfg.codexBar.activeHours ??= { ...DEFAULT_ACTIVE_HOURS };
   const enabled = $('quotaActiveEnabled'), days = $('quotaActiveDays');
   const start = $('quotaActiveStart'), end = $('quotaActiveEnd');
   enabled.checked = schedule.enabled;
