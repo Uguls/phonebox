@@ -245,6 +245,20 @@ test('does not report exhaustion without elapsed active time or a forecast witho
   expect(result.afterLastShiftAtLimit).toEqual({ elapsed: 1, cls: 'over', text: 'Limit reached' });
 });
 
+test('keeps the pace status when a nearly used quota still reports its old reset time', async ({ page }) => {
+  const now = monday + WEEK;
+  await page.clock.install({ time: new Date(now - 60_000) });
+  await page.clock.pauseAt(new Date(now));
+  await page.goto('/panel/');
+  const results = await page.evaluate(async ({ now, WEEK, schedule }) => {
+    const { cfg, paceInfo, applyState, D } = await import('/panel/main.js');
+    applyState({ ...D.state, ts: now, utcOffset: 0, utcOffsetNext: null, events: [] });
+    cfg.codexBar = { ...cfg.codexBar, activeHours: schedule };
+    return [now + 1000, now, now - 1000].map(resetsAt => paceInfo({ resetsAt, windowSec: WEEK / 1000, percent: 99 }));
+  }, { now, WEEK, schedule });
+  expect(results).toEqual(Array(3).fill({ elapsed: 1, cls: '', text: 'On pace' }));
+});
+
 test('share the active marker across quota cards and bars and leave the short limit on elapsed time', async ({ page }) => {
   const now = monday + 18 * HOUR;
   await page.clock.install({ time: new Date(now - 60_000) });

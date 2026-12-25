@@ -2461,7 +2461,7 @@ function activePaceInfo(l, now, win, legacyElapsed) {
   const total = window.elapsed + window.remaining;
   const elapsed = total > 0 ? window.elapsed / total : legacyElapsed;
   if (window.elapsed > 0 && percent >= 100) return { elapsed, cls: 'over', text: t('pace.limitReached') };
-  if (!window.elapsed || elapsed < 0.04 || percent < 1 || now >= resetsAt)
+  if (!window.elapsed || elapsed < 0.04 || percent < 1)
     return { elapsed, cls: 'calm', text: t('pace.plentyLeft') };
 
   const needed = window.elapsed * (100 - percent) / percent;
