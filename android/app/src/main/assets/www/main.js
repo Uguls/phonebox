@@ -127,7 +127,7 @@ export const FALLBACK_PAGES = [{
 export const DEFAULT_CFG = {
   weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
   night: { enabled: true, start: '00:30', end: '07:30', brightness: 0.02 },
-  display: { showSeconds: true, computerTimeZone: false, idleReturnSec: 90, vibrate: true, confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishStyle: 'banner', finishSound: false, approvalSound: false, notifySound: false, notifySpeak: false, tapSound: false, minimizeButton: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, vibratePageWrap: true, otherPcsAsking: false, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
+  display: { showSeconds: true, computerTimeZone: false, idleReturnSec: 90, vibrate: true, confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishStyle: 'banner', finishSound: false, approvalSound: false, notifySound: false, notifySpeak: false, tapSound: false, minimizeButton: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', notifyWith: 'both', finishSoundVolume: 70, volumeKeys: true, vibratePageWrap: true, otherPcsAsking: false, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
   opencode: { alwaysCountdownSec: 10 },
   workBuddy: { alwaysCountdownSec: 10 },
   pages: FALLBACK_PAGES,
@@ -195,7 +195,17 @@ export const store = {
   set(k, v) {
     let ok = false;
     const key = storeKey(k);
-    try { localStorage.setItem(key, JSON.stringify(v)); ok = true; } catch (_) {}
+    const text = JSON.stringify(v);
+    try { localStorage.setItem(key, text); ok = true; } catch (_) {
+      // no room: the texts kept for a faster start (i18n.js) go first
+      try {
+        if (localStorage.getItem('pb-texts') !== null) {
+          localStorage.removeItem('pb-texts');
+          localStorage.setItem(key, text);
+          ok = true;
+        }
+      } catch (_) {}
+    }
     if (k === 'cfg') {
       if (ok) cfgStoredFor = key;
       configCacheFailed = !ok;
@@ -241,20 +251,18 @@ export const agentClock = () => (stateTs && stateTsAt ? stateTs + (Date.now() - 
 // the largest difference is the right one, and a new one counts only when a second state agrees with it.
 let clockSkew = 0, clockSkewSeen = null;
 let clockZone = null;              // the computer's UTC offset in minutes, and the next change of it: { min, next: { at, min } }
-let quotaClockReady = false;
 const observedOffsetChanges = [];  // Only changes advertised and then seen during this panel session.
 const validOffset = (min) => Number.isInteger(min) && Math.abs(min) < 1440;
 const validClockChange = (change) => Number.isSafeInteger(change?.at) && validOffset(change.min);
+const startedAt = performance.now();
+let clockKnown = false;            // the difference is settled: the states of this session agree on it
+let clockKept = store.get('clock', null); // the last session's { skew, zone }, for the day before (or without) a state
 function learnClock(s) {
   const now = Date.now(), seen = s.ts - now;
   if (Number.isFinite(seen)) {
-    if (Math.abs(seen - clockSkew) <= 2000) {
-      clockSkew = Math.max(clockSkew, seen);
-      quotaClockReady = true;
-    } else if (clockSkewSeen !== null && Math.abs(seen - clockSkewSeen) <= 2000) {
-      clockSkew = Math.max(seen, clockSkewSeen);
-      quotaClockReady = true;
-    }
+    if (Math.abs(seen - clockSkew) <= 2000) clockSkew = Math.max(clockSkew, seen);
+    else if (clockSkewSeen !== null && Math.abs(seen - clockSkewSeen) <= 2000) clockSkew = Math.max(seen, clockSkewSeen);
+    if (Math.abs(seen - clockSkew) <= 2000) clockKnown = true;
     clockSkewSeen = seen;
   }
   const previous = clockZone?.next;
@@ -267,6 +275,9 @@ function learnClock(s) {
     } else observedOffsetChanges.length = 0;
   }
   clockZone = Number.isFinite(s.utcOffset) ? { min: s.utcOffset, next: s.utcOffsetNext || null } : null;
+  if (!clockKnown || PREVIEW) return;
+  if (clockKept && Math.abs(clockKept.skew - clockSkew) <= 2000 && JSON.stringify(clockKept.zone) === JSON.stringify(clockZone)) return;
+  store.set('clock', clockKept = { skew: clockSkew, zone: clockZone });
 }
 /** The current moment by the computer's clock when the phone's is more than a few seconds off, else by the phone's. */
 export const clockNow = () => Date.now() + (Math.abs(clockSkew) > 5000 ? clockSkew : 0);
@@ -275,15 +286,28 @@ export const clockNow = () => Date.now() + (Math.abs(clockSkew) > 5000 ? clockSk
  * With "Use the computer's time zone" on it reads as the computer's wall clock, so its getTime() is not the real moment;
  * two of them can still be compared with each other.
  */
-export function wallTime(ms) {
+export const wallTime = (ms) => zoneTime(ms, clockZone);
+function zoneTime(ms, zone) {
   const d = new Date(ms);
-  if (!clockZone || cfg.display?.computerTimeZone !== true) return d;
-  const { min, next } = clockZone, offset = next && ms >= next.at ? next.min : min;
+  if (!zone || cfg.display?.computerTimeZone !== true) return d;
+  const { min, next } = zone, offset = next && ms >= next.at ? next.min : min;
   if (offset === -d.getTimezoneOffset()) return d;
   const w = new Date(ms + offset * 60_000);
   return new Date(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate(), w.getUTCHours(), w.getUTCMinutes(), w.getUTCSeconds(), w.getUTCMilliseconds());
 }
 export const wallNow = () => wallTime(clockNow());
+/**
+ * What starts again every day (checklist, counter, water, Pomodoro, Focus history) waits for the computer's clock: a phone
+ * whose own is days off would start over on every reload. Without a computer it goes on after a while.
+ */
+export const dayReady = () => PREVIEW || clockKnown || performance.now() - startedAt > 20_000;
+/** A moment of the phone's clock as the time that decides its day; before the first states by the last session's clock. */
+export function dayTime(ms = Date.now()) {
+  const { skew = 0, zone = null } = clockKnown ? { skew: clockSkew, zone: clockZone } : clockKept || {};
+  return zoneTime(ms + (Math.abs(skew) > 5000 ? skew : 0), zone);
+}
+/** Today for what starts again every day, or null while it isn't known yet: nothing starts over then. */
+export const dayToday = () => (dayReady() ? dayTime().toDateString() : null);
 /** Minutes the times shown differ from the phone's: a widget that draws only on a change has it in its key. */
 export const wallShift = () => Math.round((wallNow() - clockNow()) / 60_000);
 const evSeen = new Set();         // event seqs already handled in this agent run (the stream and a poll can repeat one)
@@ -365,12 +389,14 @@ export async function api(path, method = 'GET', timeout = 2500) {
 }
 
 export const haptic = () => { try { bridge && bridge.haptic(); } catch (_) {} tapClick(); };
+/** Vibrates; false when it can't: no app around the panel, the night screen, or vibration switched off. */
 export function buzz(pattern, strength = 0) {
-  if (!bridge || nightOn || cfg.display?.vibrate === false) return;
+  if (!bridge || nightOn || cfg.display?.vibrate === false) return false;
   try {
     if (strength && bridge.buzzAtStrength) bridge.buzzAtStrength(pattern, strength);
     else bridge.buzz(pattern);
-  } catch (_) {}
+    return true;
+  } catch (_) { return false; }
 }
 const completionPatterns = new Map([['single', '0,70'], ['long', '0,240']]);
 const completionStrengths = new Map([['soft', 35], ['medium', 65], ['strong', 100]]);
@@ -795,9 +821,9 @@ function showNightClock(d) {
 }
 export const fmtHM = (d) => fmtClock(d.getHours(), d.getMinutes());
 export const fmtTime = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(s / 60); return (m >= 60 ? Math.floor(m / 60) + ':' + pad(m % 60) : m) + ':' + pad(s % 60); };
-export function fmtRate(bytesPerSecond) {
+// bits: as Settings › Network speed unit says by default; a disk's speed passes false, as it is always in bytes
+export function fmtRate(bytesPerSecond, bits = cfg.display?.networkSpeedUnit === 'bits') {
   if (bytesPerSecond == null) return ['—', ''];
-  const bits = cfg.display?.networkSpeedUnit === 'bits';
   const rate = bits ? bytesPerSecond * 8 : bytesPerSecond;
   if (rate >= 1e9) return [(rate / 1e9).toFixed(1), bits ? tp('Gbps') : tp('GB/s')];
   if (rate >= 1e6) return [(rate / 1e6).toFixed(rate >= 1e8 ? 0 : 1), bits ? tp('Mbps') : tp('MB/s')];
@@ -964,6 +990,16 @@ function finishToastSeconds() {
 // "How long the finished message stays", the others keep the toast's own 2.6 s); every other toast stays a toast.
 // an enlarged camera (the computer's desktop, its keyboard maybe in use) keeps the banner under it, as before
 const finishCard = () => cfg.display?.finishStyle === 'card' && !document.querySelector('.cam-big');
+/** What a tap on a session's message does: bring its window to the front on the computer, when that is on and the agent knows
+ * the session's process (#1164). Null otherwise: the tap closes the message as before. */
+function sessionTap(s) {
+  if (cfg.display?.sessionTap !== true || !(s.pid > 0)) return null;
+  return () => {
+    haptic();
+    api('/work/show?id=' + encodeURIComponent(s.id), 'POST', 5000)
+      .then(() => toast(t('panel.windowShown'), 'ok'), () => toast(t('panel.windowNotFound'), 'warn'));
+  };
+}
 function sessionCard(s, kind, state, detail, say, seconds = 2.6) {
   const now = wallNow();
   showFinishCard({
@@ -975,6 +1011,7 @@ function sessionCard(s, kind, state, detail, say, seconds = 2.6) {
     detail,
     say,
     seconds,
+    onTap: sessionTap(s),
   });
 }
 
@@ -1032,6 +1069,9 @@ export function sizeCanvas(c, [cw, ch] = [c.clientWidth, c.clientHeight]) {
   return [c.getContext('2d'), w, hh, dpr];
 }
 
+/** E-ink's High contrast look is on (applyTheme): charts then draw a thick line and no pale fill. */
+export const highContrast = () => document.body.classList.contains('e-ink-contrast');
+
 export function whiteChartDash(index) {
   return index ? [2 + index, 3] : [];
 }
@@ -1042,9 +1082,9 @@ export function chart(canvas, series, opts = {}) {
   if (!box[0]) return;
   const [g, w, hh, dpr] = sizeCanvas(canvas, box);
   g.clearRect(0, 0, w, hh);
-  const white = document.body.dataset.theme === 'white';
+  const white = document.body.dataset.theme === 'white', strong = highContrast();
   if (opts.grid) {
-    g.strokeStyle = white ? '#bcbcbc' : 'rgba(255,255,255,0.06)';
+    g.strokeStyle = strong ? '#666' : white ? '#bcbcbc' : 'rgba(255,255,255,0.06)';
     g.lineWidth = 1;
     for (let i = 1; i < 4; i++) { const y = Math.round((hh * i) / 4) + 0.5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   }
@@ -1061,7 +1101,8 @@ export function chart(canvas, series, opts = {}) {
     return x0;
   };
   // Draw all shading first so a higher series cannot paint over a different series' line.
-  for (const s of rendered) {
+  // On e-ink with High contrast there is none: a pale fill is dithered into grey dots.
+  if (!strong) for (const s of rendered) {
     const x0 = trace(s);
     g.lineTo(w, hh);
     g.lineTo(x0, hh);
@@ -1072,7 +1113,7 @@ export function chart(canvas, series, opts = {}) {
     g.fillStyle = grad;
     g.fill();
   }
-  g.lineWidth = 1.6 * dpr;
+  g.lineWidth = (strong ? 3 : 1.6) * dpr;
   g.lineJoin = 'round';
   for (const s of rendered) {
     trace(s);
@@ -1182,6 +1223,55 @@ export function diskMetric(drive) {
       return k;
     } };
 }
+export const diskTempHistKey = (disk) => 'disktemp:' + (typeof disk === 'string' ? disk : diskId(disk) || '');
+/** A drive's temperature (#1630), from its own sensor: LibreHardwareMonitor on Windows (only when its drive number and
+ * model match the volume's), nvme or drivetemp on Linux; the agent sends it only while a panel shows it. */
+export function diskTempMetric(drive) {
+  const pick = (s) => diskOf(s, drive);
+  const key = () => { const k = diskTempHistKey(pick(D.state)); if (!hist[k]) hist[k] = []; return k; };
+  return { label: 'DISK TEMP', name: 'Disk temperature', color: '--disk', unit: degUnit, fmt: (v) => String(pcDeg(v)), max: () => 100, hot: [55, 70],
+    val: (s) => { const v = pick(s)?.tempC; return Number.isFinite(v) ? v : null; },
+    sub: (s) => { const d = pick(s); return !d ? tp('No disk data') : Number.isFinite(d.tempC) ? '' : tp('No temperature data'); },
+    title: (s) => { const d = pick(s); return d && d.name !== '/' ? d.name : ''; },
+    get hist() { return key(); } };
+}
+/** A drive's history of its read or write speed (#1630), kept per drive like its used space. */
+export const diskRateHistKey = (dir, disk) => 'disk' + dir + ':' + (typeof disk === 'string' ? disk : diskId(disk) || '');
+/** The disk read (dir 'read') or write ('write') speed of one drive, in bytes a second like the network's; the agent
+ * sends it only while a panel shows it, and not at all on macOS. */
+export function diskRateMetric(drive, dir) {
+  const pick = (s) => diskOf(s, drive);
+  const field = dir === 'read' ? 'readBps' : 'writeBps';
+  const name = dir === 'read' ? 'Disk read' : 'Disk write';
+  const key = () => { const k = diskRateHistKey(dir, pick(D.state)); if (!hist[k]) hist[k] = []; return k; };
+  // bytes: in bytes a second whatever the network's unit is
+  return { label: dir === 'read' ? 'DISK READ' : 'DISK WRITE', name, color: dir === 'read' ? '--disk' : '--up', rate: true, bytes: true,
+    val: (s) => { const v = pick(s)?.[field]; return Number.isFinite(v) ? v : null; },
+    max: () => Math.max(1, ...hist[key()]) * 1.15,
+    sub: (s) => { const d = pick(s); return !d ? tp('No disk data') : Number.isFinite(d[field]) ? '' : tp('No speed data'); },
+    title: (s) => { const d = pick(s); return d && d.name !== '/' ? d.name : ''; },
+    get hist() { return key(); } };
+}
+export const sensorHistKey = (id) => 'sensor:' + (id || '');
+// volts, amperes and plain factors are small numbers that move in the second decimal; the rest reads best as on a meter
+const sensorFmt = (v, unit) => (unit === '°C' ? String(pcDeg(v)) : unit === 'B/s' ? fmtRate(v, false)[0]
+  : !unit || unit === 'V' || unit === 'A' ? v.toFixed(2) : Number.isInteger(v) || Math.abs(v) >= 100 ? String(Math.round(v)) : v.toFixed(1));
+/** Any LibreHardwareMonitor sensor (#1345), by its id there. The agent sends the ones the widgets name, with their unit. */
+export function sensorMetric(id) {
+  const pick = (s) => (id && Array.isArray(s?.pc?.sensors) ? s.pc.sensors.find((x) => x?.id === id && Number.isFinite(x.value)) : null) || null;
+  const unitNow = () => pick(D.state)?.unit;
+  const own = () => { const k = sensorHistKey(id); if (!hist[k]) hist[k] = []; return k; };
+  return { label: 'SENSOR', name: 'Sensor', color: '--gpuclock',
+    val: (s) => pick(s)?.value ?? null,
+    unit: (s) => { const r = pick(s); return !r ? '' : r.unit === '°C' ? degUnit() : r.unit === 'B/s' ? fmtRate(r.value, false)[1] : r.unit; },
+    fmt: (v) => sensorFmt(v, unitNow()),
+    // a fan or a voltage has no top of its own: the highest of its own history
+    max: () => (['°C', '%'].includes(unitNow()) ? 100 : Math.max(0.001, ...hist[own()]) * 1.15),
+    get hot() { return unitNow() === '°C' ? [75, 85] : [Infinity, Infinity]; },
+    sub: (s) => (!id ? tp('Choose a sensor in Settings') : pick(s)?.hardware || tp('No sensor data')),
+    title: (s) => pick(s)?.name || '',
+    get hist() { return own(); } };
+}
 // Sensor numbers can be sparse. Keep each core's history independent of its position in a frame.
 function cpuClocks(pc) {
   const readings = new Map();
@@ -1211,6 +1301,9 @@ function coreClock(number) {
 
 export function metricOf(key, o) {
   if (key === 'disk') return diskMetric(o?.drive);
+  if (key === 'diskread' || key === 'diskwrite') return diskRateMetric(o?.drive, key.slice(4));
+  if (key === 'disktemp') return diskTempMetric(o?.drive);
+  if (key === 'sensor') return sensorMetric(typeof o?.sensor === 'string' ? o.sensor : '');
   if (key === 'cpuclockcore') {
     // an empty field or a value that is no core number is core 1 (not #0 or #NaN)
     const raw = o?.cpuCore, core = raw === '' || raw == null ? NaN : Number(raw);
@@ -1245,6 +1338,10 @@ export const METRICS = {
     pct: (s) => (s.pc?.swapTotalGb ? (s.pc.swapUsedGb / s.pc.swapTotalGb) * 100 : null),
     sub: (s) => (s.pc?.swapTotalGb ? `${swapGb(s.pc.swapUsedGb)} / ${swapGb(s.pc.swapTotalGb)} ${tp('GB')}` : tp('No swap')) },
   disk: diskMetric(''),
+  disktemp: diskTempMetric(''),
+  sensor: sensorMetric(''),
+  diskread: diskRateMetric('', 'read'),
+  diskwrite: diskRateMetric('', 'write'),
   vram: { label: 'VRAM', name: 'Video memory', color: '--gpu', unit: '%', max: () => 100,
     val: (s) => { const m = gpuMem(gpuOf(s)); return m ? (m.used / m.total) * 100 : null; },
     sub: (s) => { const m = gpuMem(gpuOf(s)); return m ? memText(m) : tp('No GPU data'); } },
@@ -1281,9 +1378,10 @@ export const METRICS = {
   gpuclock: { label: 'GPU CLOCK', name: 'GPU clock', color: '--gpuclock', unit: 'MHz', max: () => Math.max(1000, ...hist.gpuclock) * 1.1, val: (s) => gpuOf(s)?.clock,
     sub: (s) => { const g = gpuOf(s); return g?.memClock != null ? tpv('Memory {n} MHz', { n: Math.round(g.memClock) }) : g?.clock == null ? tp('No clock data') : ''; } },
   cputemp: { label: 'CPU TEMP', name: 'CPU temperature', color: '--cputemp', unit: degUnit, fmt: (v) => String(pcDeg(v)), max: () => 100, hot: [75, 85], val: (s) => s.pc?.cpuTemp,
-    sub: (s) => (s.pc?.cpuTemp == null ? tp('needs LibreHardwareMonitor') : shortCpu(s.pc?.cpuName)) },
+    // Windows reads it from LibreHardwareMonitor or, while that doesn't answer, MSI Afterburner (#1735)
+    sub: (s) => (s.pc?.cpuTemp != null ? shortCpu(s.pc?.cpuName) : s.os === 'windows' ? tp('needs LibreHardwareMonitor or MSI Afterburner') : tp('No temperature data')) },
   cpupower: { label: 'CPU POWER', name: 'CPU power', color: '--cpupower', unit: 'W', max: () => Math.max(...hist.cpupower, 50), val: (s) => s.pc?.cpuPower,
-    sub: (s) => (s.pc?.cpuPower != null ? shortCpu(s.pc?.cpuName) : s.os === 'windows' ? tp('needs LibreHardwareMonitor') : tp('No power data')) },
+    sub: (s) => (s.pc?.cpuPower != null ? shortCpu(s.pc?.cpuName) : s.os === 'windows' ? tp('needs LibreHardwareMonitor or MSI Afterburner') : tp('No power data')) },
   pcbattery: { label: 'Computer battery', name: 'Computer battery', color: '--ram', highIsGood: true,
     unit: (s) => s.pc?.battery?.percent == null ? '' : '%', max: () => 100, val: (s) => s.pc?.battery?.percent,
     sub: (s) => {
@@ -1297,7 +1395,7 @@ export const METRICS = {
 
 export function metricText(m, s) {
   const v = m.val(s);
-  if (m.rate) return fmtRate(v);
+  if (m.rate) return m.bytes ? fmtRate(v, false) : fmtRate(v);
   const unit = tp((typeof m.unit === 'function' ? m.unit(s) : m.unit) || '');
   if (v == null) return ['—', unit];
   return [m.fmt ? m.fmt(v) : String(Math.round(v)), unit];
@@ -2393,12 +2491,14 @@ export const mediaHtml = () => `
     </div>
   </div>
   <div class="offline-msg"><b data-i18n="panel.computerNotConnected">${t('panel.computerNotConnected')}</b>
-    <span data-i18n="panel.offlineHelp">${t('panel.offlineHelp')}</span></div>`;
+    <span data-i18n="panel.offlineHelp">${t('panel.offlineHelp')}</span>
+    ${bridge?.connectionSettings && !PREVIEW ? '<button type="button" class="ps-btn" data-wifi></button>' : ''}</div>`;
 
 // ---------------------------------------------------------------- quotas
 export const Q_STYLE = {
   antigravity: { color: '#38bdf8', light: '#245c98', logo: '✦' },
-  claude: { color: '#d97757', light: '#8f432d', logo: '✳' },
+  // U+FE0E: as text, in its colour. Without it Samsung's emoji font draws a green emoji (#887)
+  claude: { color: '#d97757', light: '#8f432d', logo: '✳\uFE0E' },
   codex: { color: '#e5e7eb', light: '#161616', logo: '◎' },
   commandcode: { color: '#fbbf24', light: '#92400e', logo: '⌘' },
   cursor: { color: '#67e8f9', light: '#176473', logo: '◆' },
@@ -2452,7 +2552,7 @@ export function paceInfo(l) {
 function activePaceInfo(l, now, win, legacyElapsed) {
   const { percent, resetsAt } = l;
   const from = resetsAt - win;
-  if (!quotaClockReady || !validOffset(clockZone?.min) || !Number.isFinite(percent)
+  if (!clockKnown || !validOffset(clockZone?.min) || !Number.isFinite(percent)
     || !Number.isSafeInteger(win) || !Number.isSafeInteger(resetsAt) || resetsAt <= 0
     || Math.max(Math.abs(from), resetsAt) > 8.64e15) return null;
   const next = validClockChange(clockZone.next) ? clockZone.next : null;
@@ -2522,7 +2622,7 @@ export function notifyTransitions(sessions, changes = null) {
       if (cfg.display?.finishToast !== false) {
         const done = t('panel.sessionFinished', { name: s.name });
         if (finishCard()) sessionCard(s, 'ok', t('panel.card.finished'), '', done, finishToastSeconds());
-        else toast(done, 'ok', '', finishToastSeconds());
+        else toast(done, 'ok', '', finishToastSeconds(), sessionTap(s));
       }
       finished++;
     } else if (workLoaded && before && before !== s.status) {
@@ -2530,7 +2630,7 @@ export function notifyTransitions(sessions, changes = null) {
         buzz('0,90,90,90,90,160');
         const what = s.waitingFor || t('panel.needsInput');
         if (finishCard()) sessionCard(s, 'wait', t('panel.card.needsInput'), s.waitingFor || '', s.name + ': ' + what);
-        else toast(what, 'err', s.name);
+        else toast(what, 'err', s.name, sessionTap(s) ? 6 : 2.6, sessionTap(s));
       }
       // WorkBuddy has no idle: its busy turn ends as completed, stopped or failed. A failed turn
       // reads as a failure (the error buzz and toast, shown like a waiting prompt even with the
@@ -2558,7 +2658,7 @@ export function notifyTransitions(sessions, changes = null) {
           const files = (c?.names || []).filter((f) => f && f.name);
           // the card shows the change line under the state; the list of files stays with the banner's tap
           if (finishCard()) sessionCard(s, 'ok', t('panel.card.finished'), detail, line, finishToastSeconds());
-          else toast(line, 'ok', '', finishToastSeconds(), files.length ? () => toastChanges(line, files, c.files) : null);
+          else toast(line, 'ok', '', finishToastSeconds(), files.length ? () => toastChanges(line, files, c.files) : sessionTap(s));
         }
         finished++;
       }
@@ -2732,7 +2832,7 @@ export function renderSheet() {
   list.replaceChildren();
   if (!d.instances.length) { list.appendChild(h('div', 'empty', t('panel.noInstances'))); return; }
   for (const i of d.instances) {
-    const primary = i.session ? '✳ ' + i.session : i.window || i.name || i.args || d.title;
+    const primary = i.session ? Q_STYLE.claude.logo + ' ' + i.session : i.window || i.name || i.args || d.title;
     const secondary = [i.session || i.window || i.name ? i.args : null,
       i.startedAt ? (Date.now() - i.startedAt < 60_000 ? t('panel.justStarted') : t('panel.startedAgo', { dur: shortDur(Date.now() - i.startedAt) })) : null]
       .filter(Boolean).join(' · ');
@@ -2786,6 +2886,17 @@ export function applyPushChange(d) {
   emit('push');
 }
 
+// whether a pushed value is on, as the agent reads it for a toggle (Shortcuts.PushIsOn); null while there is none
+export const pushIsOn = (item) => {
+  if (!item) return null;
+  let d = item.data;
+  if (d && typeof d === 'object' && !Array.isArray(d) && 'value' in d) d = d.value;
+  if (d === true) return true;
+  if (typeof d === 'number') return d !== 0;
+  if (typeof d === 'string') return d.length > 0 && !['0', 'false', 'off', 'no'].includes(d.toLowerCase());
+  return false;
+};
+
 /** Normalises whatever was pushed into { value, title, sub, unit, color, icon, progress, items, level }. */
 export function pushView(item) {
   const d = item.data;
@@ -2826,22 +2937,29 @@ export function handleNotify(d) {
   // Not while the panel is paused or hidden, and one chime for notifications that come together (a backlog handled
   // when the app comes back), not one on top of the other
   // only a chime that plays starts the window: one kept quiet by the night screen leaves the next one free
-  if ((typeof d.sound === 'boolean' ? d.sound : cfg.display?.notifySound === true) && !idle() && !nightOn
+  // a tone's name (#1835) plays that tone, whatever the option and the chosen tone say; another text is no answer
+  const tone = typeof d.sound === 'string' && PhoneBoxTones.names.includes(d.sound.trim().toLowerCase()) ? d.sound.trim().toLowerCase() : null;
+  if ((tone || (typeof d.sound === 'boolean' ? d.sound : cfg.display?.notifySound === true)) && !idle() && !nightOn
     && performance.now() - notifyChimeAt > 1500) {
     notifyChimeAt = performance.now();
     const sentAt = notifyChimeAt;
-    playConfiguredSound('notify', cfg.display?.finishSoundVolume ?? 70, () => !idle() && notifyChimeAt === sentAt);
+    if (tone) chime(cfg.display?.finishSoundVolume ?? 70, tone);
+    else playConfiguredSound('notify', cfg.display?.finishSoundVolume ?? 70, () => !idle() && notifyChimeAt === sentAt);
   }
   notifyVoice(d); // before the night screen wakes, like the chime
   if (d.wake && nightOn) { wakeUntil = Date.now() + 30_000; setNight(false); }
-  undim();
+  // Settings › Display › When a notification arrives (#1835): with its message, a vibration, or both. The notification's own
+  // "vibrate" wins. Only a vibration that went out stands in for the message, or nobody would learn of it.
+  const how = cfg.display?.notifyWith;
+  const buzzed = (d.vibrate === true || (d.vibrate !== false && how !== 'show')) && buzz(level === 'err' ? '0,90,90,90,90,160' : '0,70,110,70');
+  const show = how !== 'vibrate' || !buzzed;
+  if (show) undim();
   // the computer's summary of notifications held back by its burst limit, in this phone's language
   if (d.source === 'computer' && Number.isInteger(d.more) && d.more > 0 && typeof d.app === 'string')
     d = { ...d, title: t('computerNotifications.more', { n: d.more, app: d.app }) };
   // only the computer's own notifications carry a picture; a webhook's is not kept, so saved notes stay small
   const picture = d.source === 'computer' ? d.icon : null;
-  toast(d.text || '', level, d.title || '', d.seconds || 5, null, notePic(picture, 'n-pic toast-pic'));
-  if (d.vibrate !== false) buzz(level === 'err' ? '0,90,90,90,90,160' : '0,70,110,70');
+  if (show) toast(d.text || '', level, d.title || '', d.seconds || 5, null, notePic(picture, 'n-pic toast-pic'));
   const isComputer = d.source === 'computer';
   const note = { title: d.title || '', text: d.text || '', level: typeof d.level === 'string' && d.level ? d.level : 'info', at: clockNow(), isNew: true };
   if (isComputer) { note.transient = true; if (notePic(picture)) note.icon = picture; }
@@ -3032,7 +3150,7 @@ export function renderApproval() {
   const source = a.source || 'AI agent';
   const sourceKind = /opencode/i.test(source) ? 'opencode' : /codex/i.test(source) ? 'codex' : /claude/i.test(source) ? 'claude' : /vibe/i.test(source) ? 'vibe' : /workbuddy/i.test(source) ? 'workbuddy' : 'agent';
   // the card wears the agent's own glyph: OpenCode's diamond (as on the sessions widget), Codex's circle, Claude's asterisk, Vibe's star
-  $('apLogo').textContent = sourceKind === 'opencode' ? '◈' : sourceKind === 'codex' ? '◎' : sourceKind === 'claude' ? '✳' : sourceKind === 'vibe' ? '✦' : sourceKind === 'workbuddy' ? '❖' : '◆';
+  $('apLogo').textContent = sourceKind === 'opencode' ? '◈' : sourceKind === 'codex' ? '◎' : sourceKind === 'claude' ? Q_STYLE.claude.logo : sourceKind === 'vibe' ? '✦' : sourceKind === 'workbuddy' ? '❖' : '◆';
   $('apLogo').className = `ap-logo ${sourceKind}`;
   // Claude Code on another machine: the machine's name (from the key it asked with, set on the PC) and a remote mark,
   // so a request from a server never reads as one from this PC
@@ -3500,9 +3618,12 @@ const widgetKey = (w, o, at, cols) => JSON.stringify([w, o, at, cols]);
 // a widget edited on the phone (Note, Checklist) writes into its own options: what it shows is not what it was built from
 const editedSince = (m) => widgetKey(m.ctx.w, m.ctx.o, m.ctx.at, m.ctx.cols) !== m.key;
 
+/** A widget without a card (the clocks) gets one with its Card background option: then it looks like the others in every theme (#2466). */
+export const boxKind = (def, o) => (!def?.bare ? ' card' : o?.card === true ? ' card bare-card' : ' bare');
+
 /** Builds one widget; `place` puts its box on the page before the widget draws in it. */
 function mountWidget(p, pi, w, def, at, cols, place) {
-  const box = h('div', `w w-${typeClass(w.type)}${def.bare ? ' bare' : ' card'}`);
+  const box = h('div', `w w-${typeClass(w.type)}${boxKind(def, w.options)}`);
   const appearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
   box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
   box.dataset.wid = w.id; // card-edit.js finds the saved widget by it
@@ -3576,6 +3697,24 @@ function updateWidgets(next, viewport, designed, theme) {
   return true;
 }
 
+// A start shows one page, but the browser works out the style and layout of all of them before the first picture, which
+// took a quarter of the start with a dozen pages. So a new layout leaves the pages further off out of it (.later, style.css)
+// until the panel stands, then takes them in one by one; one that is opened or becomes a neighbour comes in at once.
+let laterTimer = 0;
+const takeIn = (pi) => grids[pi]?.parentElement?.classList.remove('later');
+function takeInNear(pi) {
+  for (const i of [pi - 1, pi, pi + 1]) takeIn(pi < mainCount ? (i + mainCount) % mainCount : i); // around the ends too: a ring
+}
+function takeInLater() {
+  clearTimeout(laterTimer);
+  laterTimer = setTimeout(function next() {
+    const sec = pager.querySelector('.page.later');
+    if (!sec) return;
+    sec.classList.remove('later');
+    laterTimer = setTimeout(next, 250);
+  }, 1500);
+}
+
 export function buildLayout() {
   const theme = applyTheme();
   const enabled = (cfg.pages || []).filter((p) => p.enabled !== false && Array.isArray(p.widgets));
@@ -3602,7 +3741,7 @@ export function buildLayout() {
       if (updateWidgets(next, viewport, designed, theme)) return;
     } catch (e) { console.warn('layout', e); } // half done: everything is built again below
   }
-  paintedTheme = theme;
+  paintedTheme = paintOf(theme);
   lastHour12 = h12;
   const prevId = pages[curPage]?.id;
   pages = next;
@@ -3641,7 +3780,7 @@ export function buildLayout() {
       mounted.push(m);
     }
     grids.push(grid);
-    const sec = h('section', 'page' + (pi >= mainCount ? ' sub-page' : ''), grid);
+    const sec = h('section', 'page later' + (pi >= mainCount ? ' sub-page' : ''), grid);
     // a page with a glass widget draws the glass mesh behind it (appearance.css); the other pages keep their background
     sec.classList.toggle('has-glass', glass);
     // a page's own picture (photo background "A picture for this page"): drawn once, dimmed, over the wallpaper.
@@ -3683,7 +3822,9 @@ export function buildLayout() {
   paintNoteAlerts();
   applyCustomFont(); // the widgets drawn now decide whether the custom font is needed
   curPage = -1;
+  takeInNear(idx);
   goPage(idx, true);
+  takeInLater();
   requestAnimationFrame(() => setActive(true));
   cardEditRebuilt();
 }
@@ -3693,9 +3834,10 @@ export function activeSet() {
   // in a ring the first and last pages are neighbours too: the one that comes in under the finger is already up to date
   return ringOn() && curPage < n ? new Set([(curPage + n - 1) % n, curPage, (curPage + 1) % n]) : new Set([curPage - 1, curPage, curPage + 1]);
 }
-// a pinned widget (pinned(): a Pet that fills the screen) is on screen whichever page is current
-const pinned = (m) => { try { return m.inst?.pinned?.() === true; } catch (_) { return false; } };
-export const pageOf = (kind) => mounted.filter((m) => (m.pi === curPage || pinned(m)) && m.def.needs.includes(kind)).length > 0;
+// a pinned widget (pinned(): a Pet that fills the screen) is on screen whichever page is current. With a kind of data:
+// only when what fills the screen needs that kind (a Smart Stack's other cards are hidden then)
+const pinned = (m, kind) => { try { return m.inst?.pinned?.(kind) === true; } catch (_) { return false; } };
+export const pageOf = (kind) => mounted.filter((m) => (m.pi === curPage || pinned(m, kind)) && m.def.needs.includes(kind)).length > 0;
 export const anyNeeds = (kind) => mounted.some((m) => m.def.needs.includes(kind));
 
 export function runUpdate(m, kind, background = false) {
@@ -3709,7 +3851,7 @@ export function emit(kind, alarmsOnly = false) {
     if (!m.def.needs.includes(kind)) continue;
     if (alarmsOnly) { if (m.def.always && kind === 'tick') runUpdate(m, kind, true); continue; }
     // alarms (timer, pomodoro) must go off on whatever page is showing, so those widgets get every tick
-    if (act.has(m.pi) || pinned(m)) runUpdate(m, kind);
+    if (act.has(m.pi) || pinned(m, kind)) runUpdate(m, kind);
     else if (m.def.always && kind === 'tick') runUpdate(m, kind, true);
     else m.dirty = true;
   }
@@ -3717,6 +3859,7 @@ export function emit(kind, alarmsOnly = false) {
 
 export function setActive(all = false) {
   const act = activeSet();
+  for (const pi of act) takeIn(pi);
   for (const m of mounted) {
     if ((m.dirty || all) && (act.has(m.pi) || pinned(m))) {
       m.dirty = false;
@@ -5265,7 +5408,7 @@ function recordInteraction(now = Date.now()) {
 }
 
 /** Called by the Android shell (volume keys) and by arrow keys in a desktop browser. */
-window.onAndroidKey = (k) => {
+const turnPage = (k) => {
   const wasNight = nightOn;
   recordInteraction();
   if (wasNight) return;
@@ -5277,6 +5420,9 @@ window.onAndroidKey = (k) => {
     else if (k === 'prev') goPage(base - 1 < 0 ? mainCount - 1 : base - 1, true);
   }
 };
+// A volume key, from the app: it already follows the screen's rotation (#1319). A screen that never turns and has its
+// keys on the other side swaps them in the settings (#2521); the arrow keys and the mouse wheel are not swapped.
+window.onAndroidKey = (k) => turnPage(cfg.display?.volumeKeysSwap !== true ? k : k === 'next' ? 'prev' : k === 'prev' ? 'next' : k);
 // A TV remote or keyboard has no tap in AOD (#1321): an arrow, Enter (a remote's centre button) or Space shows the way
 // out and focuses it, so a second Enter ends AOD; Escape, Backspace or Back show it too and end AOD once it is showing.
 function aodKey(back) {
@@ -5309,8 +5455,8 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.target?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]') || document.querySelector('.note-edit')) return;
-  if (e.key === 'ArrowRight') window.onAndroidKey('next');
-  else if (e.key === 'ArrowLeft') window.onAndroidKey('prev');
+  if (e.key === 'ArrowRight') turnPage('next');
+  else if (e.key === 'ArrowLeft') turnPage('prev');
   else if (e.key === 'o') ($('overview').hidden ? openOverview() : closeOverview());
 });
 // Mouse wheel over the panel turns one page, like the arrow keys (#966): one page per gesture, with ~300 ms of
@@ -5342,7 +5488,7 @@ document.addEventListener('wheel', (e) => {
   if (PREVIEW || (aodOn && nightOn)) return;
   if (sheet || !$('overview').hidden || !$('approval').hidden) return;
   if (wheelOverScrollable(e.target)) return;
-  window.onAndroidKey(d > 0 ? 'next' : 'prev');
+  turnPage(d > 0 ? 'next' : 'prev');
   wheelTurned = true;
 }, { passive: true });
 window.onAndroidBack = () => {
@@ -6014,9 +6160,10 @@ function systemIsLight() {
 }
 // Repaints in place: the widgets keep their state, only the colours they hold are read again.
 let paintedTheme = null; // the palette the mounted widgets were drawn with
+const paintOf = (theme) => theme + (highContrast() ? ' high-contrast' : '');
 function repaintWidgets(theme) {
-  if (theme === paintedTheme) return;
-  paintedTheme = theme;
+  if (paintOf(theme) === paintedTheme) return;
+  paintedTheme = paintOf(theme);
   cssVars.clear(); // the observers tell only after this
   lookCount++;
   for (const m of mounted) {
@@ -6045,6 +6192,8 @@ function applyTheme() {
     el.dataset.theme = paper ? 'white' : name;
     if (paper) el.dataset.palette = 'paper'; else delete el.dataset.palette;
   }
+  // E-ink's High contrast (#2273) is drawn over the White theme only (e-ink-contrast.css)
+  document.body.classList.toggle('e-ink-contrast', name === 'white' && cfg.display?.eInk === true && cfg.display?.eInkContrast === true);
   // on <html>: style.css maps it to --panel-font. A widget that measured its text in the old font (Stocks) refits on the event.
   const fontStyle = cfg.display?.fontStyle || 'system';
   if (document.documentElement.dataset.fontStyle !== fontStyle) {
@@ -6308,8 +6457,9 @@ function wakeRender() {
   btn.disabled = waited < WAKE_COOLDOWN_MS;
   box.querySelector('.note').textContent = wakeAt && !waking ? t('panel.wakeFailed') : '';
 }
-$('wake')?.querySelector('button').addEventListener('click', () => {
-  if (Date.now() - wakeAt < WAKE_COOLDOWN_MS) return;
+/** One burst for the active computer, at most every 10 s: a tap on the Wake button, or a Custom HTML widget that may (#1511). */
+export function wakeComputer() {
+  if (online !== false || PREVIEW || Date.now() - wakeAt < WAKE_COOLDOWN_MS) return;
   const pc = pairedPcs().find((p) => p.active);
   if (!pc || !bridge?.wakePc) return;
   haptic();
@@ -6318,16 +6468,20 @@ $('wake')?.querySelector('button').addEventListener('click', () => {
     if (!wakeTicker) wakeTicker = setInterval(wakeRender, 1000);
   } else toast(t('panel.wakeFailed'), 'err');
   wakeRender();
-});
+}
+$('wake')?.querySelector('button').addEventListener('click', wakeComputer);
 
 // In the app, the "PC not connected" pill opens the Wi-Fi connection screen, which has Paste a pairing link: a phone that
 // is not paired yet has no other way to reach it without the overview (#988).
-$('offline')?.addEventListener('click', (e) => {
+const openConnection = (e) => {
   if (!bridge?.connectionSettings) return;
   e.stopPropagation();
   haptic();
   bridge.connectionSettings();
-});
+};
+$('offline')?.addEventListener('click', openConnection);
+// and so does the button under the media card's help text, which is where a new phone's owner is told to pair
+document.addEventListener('click', (e) => { if (e.target.closest?.('.offline-msg [data-wifi]')) openConnection(e); });
 
 export function setOnline(on) {
   document.body.classList.toggle('offline', !on);
@@ -6431,6 +6585,16 @@ export function applyState(s, replayGen = null) {
         if (!hist[key]) hist[key] = [];
         pushHist(key, value);
       }
+      // one series per LibreHardwareMonitor sensor a widget shows; one that is gone doesn't come back with old values
+      const seenSensors = new Set();
+      for (const r of Array.isArray(pc.sensors) ? pc.sensors : []) {
+        if (typeof r?.id !== 'string' || !Number.isFinite(r.value)) continue;
+        const k = sensorHistKey(r.id);
+        seenSensors.add(k);
+        if (!hist[k]) hist[k] = [];
+        pushHist(k, r.value);
+      }
+      for (const key of Object.keys(hist)) if (key.startsWith('sensor:') && !seenSensors.has(key)) delete hist[key];
       // one series per drive, keyed by its unique id, so a chart of any drive has its history whichever one a
       // widget picks — two mounts sharing a short label (/mnt/a/data, /mnt/b/data) keep separate series;
       // drop series for drives no longer reported so a drive returning later does not show stale history as recent
@@ -6441,9 +6605,25 @@ export function applyState(s, replayGen = null) {
         seenDisks.add(k);
         if (!hist[k]) hist[k] = [];
         pushHist(k, diskPct(dk));
+        // its temperature, while the agent sends it; a reading without one keeps the history, as for the speeds
+        const tk = diskTempHistKey(dk);
+        seenDisks.add(tk);
+        if (Number.isFinite(dk.tempC)) {
+          if (!hist[tk]) hist[tk] = [];
+          pushHist(tk, dk.tempC);
+        }
+        // its read and write speed too, while the agent sends them (a panel shows them, not on macOS); a reading without
+        // one (the counters primed again, a counter reset) keeps the history: it goes only with the drive
+        for (const [dir, field] of [['read', 'readBps'], ['write', 'writeBps']]) {
+          const rk = diskRateHistKey(dir, dk);
+          seenDisks.add(rk);
+          if (!Number.isFinite(dk[field])) continue;
+          if (!hist[rk]) hist[rk] = [];
+          pushHist(rk, dk[field]);
+        }
       }
       for (const key of Object.keys(hist)) {
-        if (key.startsWith('disk:') && !seenDisks.has(key)) delete hist[key];
+        if (/^disk(read|write|temp)?:/.test(key) && !seenDisks.has(key)) delete hist[key];
       }
     }
   }
@@ -6501,10 +6681,11 @@ function wokeUp() {
   if (anyNeeds('work') && !streaming()) loadWork();
 }
 
-// Failed polls in a row. While the agent can't be reached, the poll waits 2, 4, 8 and then 10 s between attempts instead
-// of 1 s (#1035): each attempt costs the app a connection, and 10 s is still a quick return once the computer is back.
+// Failed polls in a row. While the agent can't be reached, the poll goes on every second for a moment, as a restarted
+// agent is back in seconds (#2441), then waits 2, 4, 8 and then 10 s between attempts (#1035): each attempt costs the app a connection, and 10 s is still a quick return once the computer is back.
 let pollFails = 0;
-export const pollWait = (fails) => (fails > 0 ? Math.min(10_000, 1000 * 2 ** fails) : 1000);
+const QUICK_POLLS = 8;
+export const pollWait = (fails) => (fails > QUICK_POLLS ? Math.min(10_000, 1000 * 2 ** (fails - QUICK_POLLS)) : 1000);
 
 export async function poll() {
   // a pending replay must go through even while the stream is live: the stream only sends events newer than

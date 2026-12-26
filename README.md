@@ -53,14 +53,14 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 <sub>Example layouts with demo data.</sub></p>
 
 PhoneBox pairs a full-screen **Android app** with a small **desktop agent**. Build your panel in a browser-based
-visual editor: **169 widgets**, **36 templates**, multiple pages and a live preview. Connect several phones with
+visual editor: **170 widgets**, **36 templates**, multiple pages and a live preview. Connect several phones with
 their own layouts, or switch one phone between paired computers.
 
 ## What you can do
 
 | Use it for | What appears on the phone |
 |---|---|
-| **PC monitoring** | CPU, GPU, RAM, disks, network and ping; charts, GPU details and process controls |
+| **PC monitoring** | CPU, GPU, RAM, disks, network and ping; charts, CPU and GPU details and process controls |
 | **AI coding** | Claude, Codex, GitHub Copilot, Grok, Antigravity, Mistral Vibe and other quotas, reset times and burn-rate forecasts; local Claude Code, Codex, OpenCode and Cursor sessions (native and inside WSL), plus Grok, Antigravity, Pi, Gentle Shell, WorkBuddy, Vibe, Cline and Hermes sessions; GitHub reviews and CI status; a local LLM router (llama-swap) |
 | **Touch controls** | App and URL shortcuts, key combinations and macros; application audio, microphone, media, OBS and system controls through [Control Deck](docs/CONTROL-DECK.md) |
 | **Everyday use** | Now Playing, internet radio, clocks, weather, calendars, Slack mentions, prayer times, notes, checklists, pomodoro and timers |
@@ -225,10 +225,11 @@ Musl Linux (such as Alpine) has no release build. See the [full compatibility ta
 | [Jellyfin](docs/JELLYFIN.md) | Connecting a Jellyfin server and the Jellyfin widget: now playing, continue watching and latest additions |
 | [Internet box](docs/FREEBOX.md) | Connecting a Freebox (Free, France) and the Internet box widget: connection, devices, ports, Wi-Fi, system and history |
 | [Steam widgets](docs/STEAM.md) | Steam friends and friend activity, and the Steam Web API key |
+| [RTSS FPS source](docs/RTSS.md) | Reading live FPS from RivaTuner Statistics Server on Windows in the Games widget |
 | [Gitea](docs/GITEA.md) | Pull requests on your own Gitea server: waiting for your review, your own with their CI state, and unread notifications; read-only |
-| [Mail](docs/MAIL.md) | Unread counts of your IMAP accounts (counts only) |
+| [Mail](docs/MAIL.md) | Unread counts of your IMAP accounts and, as an option, the latest senders and subjects |
 | [Task board (Trello)](docs/TRELLO.md) | Your open Trello cards by due date, read-only |
-| [Task board (GitHub)](docs/GITHUB-TASKS.md) | The task lists of your labelled GitHub issues, read-only |
+| [Task board (GitHub)](docs/GITHUB-TASKS.md) | The task lists of your labelled GitHub issues, to read and, if you allow it, to tick |
 | [Task board (Microsoft To Do)](docs/MICROSOFT-TODO.md) | Your Microsoft To Do tasks by due date, read-only |
 | [WorkBuddy](docs/WORKBUDDY.md) | How far each WorkBuddy chat's task list has got and what its last turn changed, read from its own files |
 | [Watch-style notifications](docs/WATCH-NOTIFICATIONS.md) | A full-screen page that shows a notification the way a smartwatch does |

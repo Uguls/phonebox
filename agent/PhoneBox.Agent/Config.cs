@@ -56,6 +56,11 @@ public sealed class AgentConfig
     public bool NvidiaSmi { get; set; } = true;
     [JsonConverter(typeof(LenientStringJsonConverter))]
     public string? MediaArtworkOrigin { get; set; }
+    /// <summary>Which of this computer's media apps Now playing follows (<see cref="PhoneBox.Agent.MediaApps"/>); kept here only,
+    /// it is not in <see cref="ToPublic"/>.</summary>
+    public MediaAppsConfig MediaApps { get; set; } = new();
+    /// <summary>A Kodi on the local network that Now playing shows too (off by default). The address, the user name and the password stay on this computer.</summary>
+    public KodiConfig Kodi { get; set; } = new();
     public WeatherConfig Weather { get; set; } = new();
     public PingConfig Ping { get; set; } = new();
     public NightConfig Night { get; set; } = new();
@@ -153,6 +158,8 @@ public sealed class AgentConfig
     public List<FeedSource> Feeds { get; set; } = [];
     /// <summary>The Photo frame widget's folder; like the feeds, it never goes to the phone.</summary>
     public PhotoFrameConfig Photos { get; set; } = new();
+    /// <summary>The user's own .lrc files for the Synced lyrics widget (#669).</summary>
+    public LyricsConfig Lyrics { get; set; } = new();
     /// <summary>IP cameras for the Camera widget; their addresses (with the passwords in them) never go to the phone.</summary>
     public CameraConfig Cameras { get; set; } = new();
     /// <summary>Home Assistant address and long-lived access token (the token never goes to the phone).</summary>
@@ -212,7 +219,7 @@ public sealed class AgentConfig
     /// <summary>The user's own Gitea server for the Gitea widget (off by default). The address and the access token stay on this computer.</summary>
     public GiteaConfig Gitea { get; set; } = new();
 
-    /// <summary>IMAP accounts whose unread messages the Mail widget and the "unread mail" rule count (off by default). Passwords are write-only; the phone gets names and counts only.</summary>
+    /// <summary>IMAP accounts whose unread messages the Mail widget and the "unread mail" rule count (off by default). Passwords are write-only; the phone gets names and counts, and the latest senders and subjects only for a widget with that option on.</summary>
     public MailConfig Mail { get; set; } = new();
     /// <summary>The Jellyfin server of the Jellyfin widget (off by default). The phone gets titles and posters, never the address, the API key or a user's id.</summary>
     public JellyfinConfig Jellyfin { get; set; } = new();
@@ -280,6 +287,8 @@ public sealed class AgentConfig
         plugins = (plugins ?? []).Select(p => new { p.Id, p.Rev, p.Api, p.Widgets }),
         pluginApi = new[] { PluginIds.Api },
         weather = Weather,
+        // that there is a folder with lyrics, never which (#669)
+        lyrics = new { files = Lyrics.Folder.Length > 0 },
         // never the extra Codex homes: their folders stay on this computer (the quota cards carry the labels)
         codexBar = CodexBar.ForPhone(),
         night = Night,
@@ -773,6 +782,8 @@ public sealed class DisplayConfig
     /// </summary>
     [JsonConverter(typeof(LenientStringJsonConverter))]
     public string FinishStyle { get; set; } = "banner";
+    /// <summary>A tap on such a message brings the session's window to the front on the computer (Windows and macOS, #1164).</summary>
+    public bool SessionTap { get; set; }
     /// <summary>Play a chime when a session finishes.</summary>
     public bool FinishSound { get; set; }
     /// <summary>Play a chime when a permission prompt appears on the phone, at the finish sound's volume.</summary>
@@ -798,10 +809,15 @@ public sealed class DisplayConfig
     public string ApprovalTone { get; set; } = SoundTone.Beeps;
     [JsonConverter(typeof(LenientStringJsonConverter))]
     public string NotifyTone { get; set; } = SoundTone.Beeps;
+    /// <summary>How a notification is announced (#1835): "both" (its message and a vibration), "show" (the message only) or
+    /// "vibrate" (a vibration only; a phone that can't vibrate then shows the message). A notification's own "vibrate" wins.</summary>
+    public string NotifyWith { get; set; } = "both";
     /// <summary>Sound volume (% of the phone's media volume).</summary>
     public int FinishSoundVolume { get; set; } = 70;
     /// <summary>The phone's volume keys switch pages.</summary>
     public bool VolumeKeys { get; set; } = true;
+    /// <summary>The volume keys the other way round (#2521): for a screen that never turns and has them on its other side.</summary>
+    public bool VolumeKeysSwap { get; set; }
     /// <summary>Whether the panel releases its keep-awake hold when the computer goes away: "off" (today's
     /// behaviour - hold the screen while the panel runs and keep it lit at system level while plugged), "power"
     /// (when USB charge is cut) or "data" (when the agent stops answering, whatever the cable reports). Any
@@ -854,6 +870,10 @@ public sealed class DisplayConfig
     /// <summary>Reduce motion and fast widget refreshes on e-ink displays.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool EInk { get; set; }
+    /// <summary>High contrast on an e-ink display (#2273): black outlines, no tints, stronger tracks and chart lines. The
+    /// panel draws it only with <see cref="EInk"/> on and the White theme.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool EInkContrast { get; set; }
     public bool NoShadows { get; set; }
     /// <summary>Widget surface fill as a percentage of the selected appearance's default opacity.</summary>
     public int WidgetFill { get; set; } = 100;
@@ -1764,12 +1784,17 @@ public sealed class RuleConfig : RuleCondition
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     [JsonPropertyOrder(27)]
     public bool Sound { get; set; }
+    /// <summary>Night action: also turns the screen of the phone chosen in "Phone to use" off, over USB (<see cref="RuleScreenOff"/>).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [JsonPropertyOrder(28)]
+    public bool ScreenOff { get; set; }
     /// <summary>Why the rule was turned off when the file was read (a file edited by hand), for the log; never saved.</summary>
     [JsonIgnore]
     public string? LoadProblem { get; set; }
 
     public static readonly string[] Triggers = ["session-waiting", "session-busy", "session-ended", "media-playing", "media-title", "process-running", "app-in-front", "title-in-front", "url-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
-        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "phone-battery-below", "phone-battery-above", "idle", "time", "push", "quota-above", "quota-below", "quota-error", "quota-stale", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "mail-unread", "always", "discord-joined", "discord-left"];
+        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "phone-battery-below", "phone-battery-above", "idle", "time", "push", "quota-above", "quota-below", "quota-error", "quota-stale", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "mail-unread", "mail-from", "always", "discord-joined", "discord-left"];
     public static readonly string[] Actions = ["goto", "notify", "push", "shortcut", "night"];
 }
 
@@ -2240,6 +2265,8 @@ public sealed class PhoneConfig
 
 public sealed class FeedSource
 {
+    /// <summary>The row's own id: a save that leaves the address out (a plain settings read) keeps the stored one by it.</summary>
+    public string? Id { get; set; }
     public string Name { get; set; } = "";
     public string Url { get; set; } = "";
     public string Category { get; set; } = "";
@@ -2247,6 +2274,8 @@ public sealed class FeedSource
 
 public sealed class CalendarSource
 {
+    /// <summary>The row's own id: a save that leaves the address out (a plain settings read) keeps the stored one by it.</summary>
+    public string? Id { get; set; }
     public string Name { get; set; } = "";
     public string Url { get; set; } = "";
     public string? Color { get; set; }
@@ -2348,7 +2377,7 @@ public sealed partial class ConfigStore(string path)
 
     /// <summary>
     /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
-    /// Ollama and Jellyfin API keys, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the TrueNAS servers' API keys, the Trello key and token the mail accounts' passwords and the Gitea access token. Every check runs on its own; true when any
+    /// Ollama and Jellyfin API keys, the Kodi password, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the TrueNAS servers' API keys, the Trello key and token the mail accounts' passwords and the Gitea access token. Every check runs on its own; true when any
     /// put one back, so the body is written again from <paramref name="proposed"/>.
     /// </summary>
     internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
@@ -2372,6 +2401,7 @@ public sealed partial class ConfigStore(string path)
         kept |= GiteaConfig.KeepSecrets(proposed, current.Gitea);
         kept |= MailConfig.KeepPasswords(proposed, current.Mail);
         kept |= JellyfinConfig.KeepApiKey(proposed, current.Jellyfin);
+        kept |= KodiConfig.KeepPassword(proposed, current.Kodi);
         return kept;
     }
 
@@ -2617,6 +2647,35 @@ public sealed partial class ConfigStore(string path)
         }
     }
 
+    /// <summary>
+    /// Switches Display › Sound when a notification arrives (and nothing else) under the settings lock: on, off, or the
+    /// other one for null. A value it already has writes nothing. Returns an error message or null.
+    /// </summary>
+    public string? SetNotifySound(bool? on) =>
+        SetSwitch(on, "the notification sound", c => c.Display.NotifySound, (c, v) => c.Display.NotifySound = v);
+
+    /// <summary>Switches Phone mic on or off (#1780), as <see cref="SetNotifySound"/> does for its setting.</summary>
+    public string? SetPhoneMic(bool? on) =>
+        SetSwitch(on, "the phone mic", c => c.PhoneMic.Enabled, (c, v) => c.PhoneMic.Enabled = v);
+
+    private string? SetSwitch(bool? on, string what, Func<AgentConfig, bool> read, Action<AgentConfig, bool> write)
+    {
+        lock (_lock)
+        {
+            RefreshLocked();
+            if (UnreadableLocked()) return $"The settings file could not be read; {what} was not changed.";
+            var next = on ?? !read(_config);
+            if (next == read(_config)) return null;
+            if (KeepIgnoredLocked() is { } notKept) return notKept;
+            // like the plugin approvals: the rest is written back as it was read, without the settings page's checks
+            var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
+            write(cfg, next);
+            try { WriteLocked(cfg); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "The settings could not be written: " + ex.Message; }
+            return null;
+        }
+    }
+
     private readonly AsyncLocal<PluginVersionScope?> _pluginScope = new();
 
     /// <summary>
@@ -2785,6 +2844,7 @@ public sealed partial class ConfigStore(string path)
     internal static AgentConfig Normalize(AgentConfig c, IReadOnlySet<string>? staleIds = null)
     {
         c.MediaArtworkOrigin = NormalizeMediaArtworkOrigin(c.MediaArtworkOrigin);
+        c.MediaApps = PhoneBox.Agent.MediaApps.Normalize(c.MediaApps);
         if (!AgentEndpoint.Valid(c.Port)) c.Port = AgentEndpoint.DefaultPort;
         if (c.LibreHardwareMonitorPort is < 1 or > 65535)
             c.LibreHardwareMonitorPort = AgentConfig.DefaultLibreHardwareMonitorPort;
@@ -2896,6 +2956,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.FinishTone = SoundTone.Snap(c.Display.FinishTone, SoundTone.Rising);
         c.Display.ApprovalTone = SoundTone.Snap(c.Display.ApprovalTone, SoundTone.Beeps);
         c.Display.NotifyTone = SoundTone.Snap(c.Display.NotifyTone, SoundTone.Beeps);
+        c.Display.NotifyWith = c.Display.NotifyWith?.Trim().ToLowerInvariant() is "show" or "vibrate" ? c.Display.NotifyWith.Trim().ToLowerInvariant() : "both";
         c.Display.Standby = c.Display.Standby?.Trim().ToLowerInvariant() switch { "power" => "power", "data" => "data", _ => "off" };
         c.Display.StandbyGraceSec = Math.Clamp(c.Display.StandbyGraceSec, 3, 600);
         c.Lan ??= new();
@@ -3157,6 +3218,7 @@ public sealed partial class ConfigStore(string path)
         c.Gitea = GiteaConfig.Normalized(c.Gitea);
         c.Mail = MailConfig.Normalized(c.Mail);
         c.Jellyfin = JellyfinConfig.Normalized(c.Jellyfin);
+        c.Kodi = KodiConfig.Normalized(c.Kodi);
         c.Isp = IspConfig.Normalized(c.Isp);
         c.ComputerTime = ComputerTimeConfig.Normalized(c.ComputerTime);
         c.Translations = TranslationOverrides.Normalized(c.Translations, out var droppedTranslations);
@@ -3217,8 +3279,14 @@ public sealed partial class ConfigStore(string path)
             p.DialPress = string.IsNullOrWhiteSpace(p.DialPress) ? null : p.DialPress.Trim();
         }
         c.Calendars = (c.Calendars ?? []).Where(x => x is not null).Take(20).ToList();
-        foreach (var cal in c.Calendars) { cal.Name = cal.Name?.Trim() ?? ""; cal.Url = cal.Url?.Trim() ?? ""; }
+        var calendarIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var cal in c.Calendars) { cal.Name = cal.Name?.Trim() ?? ""; cal.Url = cal.Url?.Trim() ?? ""; cal.Id = RowId(cal.Id, calendarIds); }
         c.Feeds = (c.Feeds ?? []).Where(x => x is not null).Take(30).ToList();
+        var feedIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var f in c.Feeds) f.Id = RowId(f.Id, feedIds);
+        c.Lyrics ??= new();
+        c.Lyrics.Folder = Cap((c.Lyrics.Folder ?? "").Trim(), 1024);
+        c.Lyrics.Server = Cap((c.Lyrics.Server ?? "").Trim(), LyricsService.ServerMax + 1); // one more, so that a cut address stays one that can't be used
         c.Photos ??= new();
         c.Photos.Folder = (c.Photos.Folder ?? "").Trim() is { Length: > 1024 } longFolder ? longFolder[..1024] : (c.Photos.Folder ?? "").Trim();
         c.Photos.Source = string.Equals(c.Photos.Source?.Trim(), PhotoFrameConfig.SourceImmich, StringComparison.OrdinalIgnoreCase) ? PhotoFrameConfig.SourceImmich : PhotoFrameConfig.SourceFolder;
@@ -3258,9 +3326,7 @@ public sealed partial class ConfigStore(string path)
             cam.Url = (cam.Url ?? "").Trim() is { Length: > 2048 } longUrl ? longUrl[..2048] : (cam.Url ?? "").Trim();
             cam.Transport = string.Equals(cam.Transport?.Trim(), "udp", StringComparison.OrdinalIgnoreCase) ? "udp" : "tcp";
             cam.Fps = cam.Fps is >= 1 and <= CameraFeeds.MaxFps ? cam.Fps : CameraFeeds.DefaultFps;
-            var id = (cam.Id ?? "").Trim().ToLowerInvariant();
-            if (!CameraId().IsMatch(id) || !cameraIds.Add(id)) { id = Guid.NewGuid().ToString("N")[..12]; cameraIds.Add(id); }
-            cam.Id = id;
+            cam.Id = RowId(cam.Id, cameraIds);
         }
 
         c.Charge ??= new();
@@ -3623,13 +3689,33 @@ public sealed partial class ConfigStore(string path)
             // a remote machine's key or id made at load (a hand-edited file) is written too, or it would change at each start
             var sameMachines = (onDisk?.Claude?.RemoteMachines ?? []).Select(m => (m?.Id, m?.Name, m?.Key))
                 .SequenceEqual(c.Claude.RemoteMachines.Select(m => ((string?)m.Id, (string?)m.Name, m.Key)));
-            if (!damagedIcons && sameMachines && onDisk?.Lan?.Token == c.Lan.Token && onDisk?.Lan?.WebhookToken == c.Lan.WebhookToken) return;
+            // so are the ids made at load for calendar, feed and camera rows without one: a save that leaves a row's address
+            // out (a plain settings read) keeps the stored one by its id, which must not change at each start
+            static bool SameIds<T>(IEnumerable<T?>? disk, IEnumerable<T> now, Func<T, string?> id) where T : class
+            {
+                var onFile = (disk ?? []).Where(x => x is not null).Select(x => (id(x!) ?? "").Trim().ToLowerInvariant()).ToHashSet();
+                return now.All(x => onFile.Contains(id(x) ?? "")); // no id made here that the file does not have
+            }
+            var sameRowIds = SameIds(onDisk?.Calendars, c.Calendars, x => x.Id) && SameIds(onDisk?.Feeds, c.Feeds, x => x.Id)
+                && SameIds(onDisk?.Cameras?.Sources, c.Cameras.Sources, x => x.Id);
+            if (!damagedIcons && sameMachines && sameRowIds && onDisk?.Lan?.Token == c.Lan.Token && onDisk?.Lan?.WebhookToken == c.Lan.WebhookToken) return;
         }
         catch { }
         Save(JsonSerializer.Serialize(c, WriteOpts), version);
     }
 
     private static string Cap(string s, int max) => s.Length > max ? s[..max] : s;
+
+    /// <summary>
+    /// A row's id as it is kept (trimmed, lower case, 6-32 letters and digits), or a new one when it has none, an unusable
+    /// one or one an earlier row of the list took. New ones are written at the start (PersistGenerated), so they stay.
+    /// </summary>
+    internal static string RowId(string? id, HashSet<string> taken)
+    {
+        var kept = (id ?? "").Trim().ToLowerInvariant();
+        if (!CameraId().IsMatch(kept) || !taken.Add(kept)) { kept = Guid.NewGuid().ToString("N")[..12]; taken.Add(kept); }
+        return kept;
+    }
 
     // What the user types is not always a URL: "localhost:8080" needs a scheme, and an address with a path must keep
     // it - the relative endpoints (api/version, api/events) resolve under the path, and only a trailing slash makes

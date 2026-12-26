@@ -249,8 +249,9 @@ public static class Lan
         || path == "/api/todo"
         || path == "/api/trello" || path == "/api/trello/open"
         // the Task board widget with GitHub as its source: the issues' numbers, titles and tasks for a widget of this phone
-        // (read-only; never the repositories asked for, the rest of the issue or the address behind a link)
-        || path == "/api/task-lists"
+        // (never the repositories asked for, the rest of the issue or the address behind a link), and ticking one of those
+        // tasks by its id, which the agent checks against the widget's own option (off by default) and its own list
+        || path == "/api/task-lists" || path == "/api/task-lists/tick"
         // the Gitea widget: the pull requests' repository, number, title, author and CI state (read-only; never the address
         // or the token)
         || path == "/api/gitea"
@@ -290,7 +291,7 @@ public static class Lan
         // another paired computer polls to offer a switch (#2169). That one is read-only, never shows a card's text and does
         // not count as the phone being here (RequestGate)
         || path.StartsWithSegments("/api/approvals")
-        || path.StartsWithSegments("/api/widget") || path.StartsWithSegments("/api/calendar") || path.StartsWithSegments("/api/feeds") || path.StartsWithSegments("/api/photos") || path == "/api/camera"
+        || path.StartsWithSegments("/api/widget") || path.StartsWithSegments("/api/games/rtss") || path.StartsWithSegments("/api/calendar") || path.StartsWithSegments("/api/feeds") || path.StartsWithSegments("/api/photos") || path == "/api/camera"
         // the same widget enlarged: the screen as video, and how many displays its button goes through
         || path == "/api/camera/video" || path == "/api/camera/displays" || path == "/api/spectrum" || path.StartsWithSegments("/api/docker") || path.StartsWithSegments("/api/obs") || path.StartsWithSegments("/api/discord") || path == "/api/steam" || path == "/api/steam/avatar" || path == "/api/slack" || path == "/api/slack/refresh" || path.StartsWithSegments("/api/batteries") || path.StartsWithSegments("/api/clipboard") || path.StartsWithSegments("/api/ha/states") || path.StartsWithSegments("/api/ha/toggle") || path.StartsWithSegments("/api/rules/pause") || path.StartsWithSegments("/api/phone/battery") || path.StartsWithSegments("/api/stream") || path.StartsWithSegments("/api/trackpad") || path == "/api/pair/claim" || path == "/api/wake/macs" || path == "/api/bridge/clipboard" || path == "/api/bridge/stream" || path == "/api/bridge/notification" || IsWebhook(path);
 

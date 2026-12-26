@@ -198,6 +198,9 @@
   // Jellyfin widget (off by default; Settings › General › Jellyfin, see docs/JELLYFIN.md): "url" (https, or http to a private
   // address), "apiKey" (write-only in Settings) and "userId", the user whose lists are shown. None of these go to the phone.
   "jellyfin": { "enabled": false, "url": null, "apiKey": null, "userId": null, "userName": null },
+  // Kodi in Now playing (off by default; Settings › Now playing › Kodi, see "Kodi" in docs/GUIDE.md): "host" (a name or an address on
+  // your local network) and "port" of its web server, "user" and "password" (write-only in Settings). None go to the phone.
+  "kodi": { "enabled": false, "host": null, "port": 8080, "user": null, "password": null },
   // Internet providers' boxes (off by default; Settings › Connections › Internet box, see docs/FREEBOX.md). "freebox":
   // read Free's Freebox for the Internet box widget. The token the box grants is in freebox-token.json, not here.
   "isp": { "freebox": { "enabled": false } },
@@ -215,7 +218,7 @@
 
   // Clock seconds, return to the first page after N idle seconds (0 = never), vibrate on session events, a message when a session finishes,
   // switch pages with the phone's volume keys
-  "display": { "eInk": false, "fontStyle": "system", "noShadows": false, "widgetFill": 100, "approvalTextSize": 100, "toastTextSize": 100, "toastSize": 100, "toastBackground": "", "toastTextColor": "", "showSeconds": true, "computerTimeZone": false, "newYearShow": true, "weekStart": "monday", "networkSpeedUnit": "bytes", "idleReturnSec": 90, "vibrate": true, "confirmHighRiskSecondTap": true, "otherPcsAsking": false, "finishVibrationPattern": "default", "finishVibrationStrength": "default", "finishToast": true, "finishToastSec": 3, "finishStyle": "banner", "finishSound": false, "approvalSound": false, "notifySound": false, "notifySpeak": false, "tapSound": false, "finishTone": "rising", "approvalTone": "beeps", "notifyTone": "beeps", "finishSoundVolume": 70, "volumeKeys": true, "pixelShift": false, "pixelShiftDistance": 2, "lcdRetention": false, "controlsTop": false, "minimizeButton": false, "controlsSide": "none", "tabletRows": false, "phoneCardEdit": false, "pageBar": "dots", "pageBarSide": "bottom", "pageAnimation": "slide", "pageSwipe": "normal", "ringPages": false, "vibratePageWrap": true, "pageEdgesCutout": false, "idleDimMin": 0, "nightWhenUnreachable": false, "unreachableNightDelayMin": 5, "wakeOnUnlock": false, "callScreen": false, "lockPhoneWithShortcut": false, "language": "auto", "wallpaper": { "dim": 45, "blur": 0 }, "customFontWeights": null, "standby": "off", "standbyGraceSec": 30, "rotationEnabled": false, "rotationSec": 15, "rotationPages": null, "rotationPageSec": null },
+  "display": { "eInk": false, "eInkContrast": false, "fontStyle": "system", "noShadows": false, "widgetFill": 100, "approvalTextSize": 100, "toastTextSize": 100, "toastSize": 100, "toastBackground": "", "toastTextColor": "", "showSeconds": true, "computerTimeZone": false, "newYearShow": true, "weekStart": "monday", "networkSpeedUnit": "bytes", "idleReturnSec": 90, "vibrate": true, "confirmHighRiskSecondTap": true, "otherPcsAsking": false, "finishVibrationPattern": "default", "finishVibrationStrength": "default", "finishToast": true, "finishToastSec": 3, "finishStyle": "banner", "sessionTap": false, "finishSound": false, "approvalSound": false, "notifySound": false, "notifySpeak": false, "tapSound": false, "finishTone": "rising", "approvalTone": "beeps", "notifyTone": "beeps", "notifyWith": "both", "finishSoundVolume": 70, "volumeKeys": true, "volumeKeysSwap": false, "pixelShift": false, "pixelShiftDistance": 2, "lcdRetention": false, "controlsTop": false, "minimizeButton": false, "controlsSide": "none", "tabletRows": false, "phoneCardEdit": false, "pageBar": "dots", "pageBarSide": "bottom", "pageAnimation": "slide", "pageSwipe": "normal", "ringPages": false, "vibratePageWrap": true, "pageEdgesCutout": false, "idleDimMin": 0, "nightWhenUnreachable": false, "unreachableNightDelayMin": 5, "wakeOnUnlock": false, "callScreen": false, "lockPhoneWithShortcut": false, "language": "auto", "wallpaper": { "dim": 45, "blur": 0 }, "customFontWeights": null, "standby": "off", "standbyGraceSec": 30, "rotationEnabled": false, "rotationSec": 15, "rotationPages": null, "rotationPageSec": null },
 
   // Plex music control (Caldera Amp or another Plex Companion player): the server address and token, and the player address.
   // None of these go to the phone; the token is sent only to the server, never to the player.
@@ -224,6 +227,11 @@
   // Photo frame widget: "source" is "folder" or "immich". A folder source shows "folder" (empty = off) and whether subfolders count;
   // an Immich source shows one album ("immichAlbum" is its id) of the server at "immichUrl", read with the API key "immichKey". None of these go to the phone.
   "photos": { "source": "folder", "folder": "", "subfolders": true, "immichUrl": "", "immichKey": "", "immichAlbum": "", "immichAlbumName": "" },
+
+  // your own .lrc files for the Synced lyrics widget: a folder (full path) with its subfolders, named "Artist - Title.lrc".
+  // They come before LRCLIB and need no lookup. The path stays on this computer.
+  // "server": your own LRCLIB-compatible server (https), asked instead of lrclib.net; empty = lrclib.net.
+  "lyrics": { "folder": "", "server": "" },
   // IP cameras for the Camera widget: { "id", "name", "url": "rtsp://user:password@host:554/…", "transport": "tcp" | "udp", "fps": 1 to 10 (5) }.
   // "ffmpeg": its full path, or empty to find it in PATH. The addresses never go to the phone.
   // "desktop": this computer's screen may be a camera ({ "kind": "desktop" }, Windows; everything on the screen reaches the

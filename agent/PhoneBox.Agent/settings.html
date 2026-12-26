@@ -94,7 +94,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], #jellyfinKey { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -331,6 +331,11 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .cal-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) 44px auto; gap: 8px; align-items: center; margin-bottom: 8px; }
 .feed-row { grid-template-columns: 140px 150px minmax(0, 1fr) auto; }
 .cam-row { grid-template-columns: 160px minmax(0, 1fr) 80px 80px auto; }
+/* the ONVIF buttons and what they ask for: the row's own second line */
+.cam-onvif { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.cam-onvif input { width: 160px; }
+.cam-onvif select { width: auto; max-width: 100%; }
+.cam-onvif .hint:empty { display: none; }
 .console-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 8px; align-items: start; margin-bottom: 14px; }
 .console-row textarea, .console-row .console-dial { grid-column: 1 / 3; }
 .console-row textarea { font-family: ui-monospace, Consolas, monospace; }
@@ -873,6 +878,10 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             </div>
             <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="nvidiaSmi" aria-labelledby="nvidiaSmiLabel"><span></span></label> <span id="nvidiaSmiLabel" data-i18n="s.gpu.nvidiaSmi">Read NVIDIA cards with nvidia-smi</span></div>
             <p class="hint" data-i18n="s.gpu.nvidiaSmiHint">Turn this off if your screens go black for a moment while PhoneBox runs. nvidia-smi is then never started, and LibreHardwareMonitor (or Windows) supplies the GPU readings.</p>
+            <p class="hint" id="rtssHelp" hidden style="margin-top:10px">
+              <span data-i18n="s.rtss.label">Games FPS source:</span> <strong id="rtssSource"></strong>
+              <span id="rtssStatus" role="status"></span>
+            </p>
           </div>
         </div>
       </div>
@@ -1012,13 +1021,56 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <button class="btn sm" id="feedImport" style="margin-inline-start:6px" data-i18n="s.feeds.import">＋ Import feeds (OPML / bulk)</button>
       </div>
 
-      <div class="card" data-area="data" id="mediaArtworkCard" hidden>
-        <h3 data-i18n="s.mediaArt.title">Now playing artwork</h3>
+      <!-- the id stays: the card's address (#s/data/mediaArtwork) and its search words ("artwork") are the ones it had -->
+      <div class="card" data-area="data" id="mediaArtworkCard" data-keywords="artwork cover album art now playing media player apps follow ignore spotify browser lyrics lrc kodi libreelec">
+        <h3 data-i18n="s.mediaApps.title">Now playing</h3>
         <div class="field">
-          <label for="mediaArtworkOrigin" data-i18n="s.mediaArt.origin">Trusted artwork server</label>
-          <input id="mediaArtworkOrigin" type="url" data-bind="mediaArtworkOrigin" placeholder="http://localhost:8096" aria-describedby="mediaArtworkHint" spellcheck="false" autocomplete="off">
+          <label for="mediaAppsMode" data-i18n="s.mediaApps.mode">Apps on this computer</label>
+          <select id="mediaAppsMode">
+            <option value="all" data-i18n="s.mediaApps.modeAll">Every app</option>
+            <option value="only" data-i18n="s.mediaApps.modeOnly">Only the apps checked below</option>
+            <option value="except" data-i18n="s.mediaApps.modeExcept">Every app but the ones checked below</option>
+          </select>
         </div>
-        <p class="hint" id="mediaArtworkHint" data-i18n="s.mediaArt.hint">Allow PhoneBox to fetch the artwork your player reports from this server. Enter its scheme, host and port. Leave empty to allow only public HTTP(S) sources.</p>
+        <div id="mediaAppsChoose" hidden>
+          <div id="mediaAppsList" style="margin-bottom:8px"></div>
+          <p class="hint" id="mediaAppsNone" hidden data-i18n="s.mediaApps.none">No app is playing on this computer now. Start one, or add it by name.</p>
+          <div class="row" style="flex-wrap:nowrap">
+            <input type="text" id="mediaAppsName" maxlength="200" spellcheck="false" autocomplete="off" style="flex:1" data-i18n-placeholder="s.mediaApps.addPlaceholder" placeholder="An app that isn't playing now, e.g. Spotify">
+            <button class="btn sm" id="mediaAppsAdd" data-i18n="s.mediaApps.add">Add</button>
+          </div>
+          <p class="hint" id="mediaAppsEmpty" hidden data-i18n="s.mediaApps.emptyOnly">No app is checked, so every app counts.</p>
+          <p class="hint" id="mediaAppsFull" hidden data-i18n="s.mediaApps.full">Up to 40 apps.</p>
+        </div>
+        <div class="field" style="margin-top:12px"><label for="lyricsFolder" data-i18n="s.lyrics.folder">Folder with your own lyrics (.lrc files, full path)</label>
+          <input type="text" id="lyricsFolder" data-bind="lyrics.folder" placeholder="C:\Users\you\Music" aria-describedby="lyricsHint lyricsFiles" spellcheck="false" autocomplete="off"></div>
+        <p class="hint" id="lyricsFiles" role="status" hidden></p>
+        <p class="hint" id="lyricsHint" data-i18n="s.lyrics.hint">For the Synced lyrics widget: files such as "Artist - Title.lrc", in subfolders too. They come before LRCLIB and work with its lookup off. The folder is only read, and its path stays on this computer.</p>
+        <div class="field" style="margin-top:12px"><label for="lyricsServer" data-i18n="s.lyrics.server">Your own LRCLIB server (https address)</label>
+          <input type="text" id="lyricsServer" data-bind="lyrics.server" placeholder="https://lrclib.net" maxlength="300" aria-describedby="lyricsServerBad lyricsServerHint" spellcheck="false" autocomplete="off"></div>
+        <p class="hint" id="lyricsServerBad" role="status" hidden data-i18n="s.lyrics.serverBad">This address can't be used, so no lyrics are looked up. Enter an https address without a user name or a question mark.</p>
+        <p class="hint" id="lyricsServerHint" data-i18n="s.lyrics.serverHint">Leave it empty for lrclib.net. With an address, the widgets that look lyrics up ask that server instead, and lrclib.net is not asked at all.</p>
+        <p class="hint" data-i18n="s.mediaApps.hint">Now playing, the rules, the lyrics and the Control Deck follow the same apps. All the tabs of a browser are one app.</p>
+        <div class="row" style="margin:14px 0 8px"><label class="switch"><input type="checkbox" data-bind="kodi.enabled" aria-labelledby="kodiEnabledLabel"><span></span></label> <span id="kodiEnabledLabel" data-i18n="s.kodi.enable">Show what Kodi plays too</span></div>
+        <div id="kodiFields" hidden>
+          <p class="hint" style="margin:0 0 12px" data-i18n="s.kodi.hint">For a Kodi on your local network. In Kodi, open Settings › Services › Control and allow remote control via HTTP. What plays on this computer comes first. The buttons of Now playing do not control Kodi. The password goes to Kodi unencrypted over your network, so use one you use nowhere else.</p>
+          <div class="grid2">
+            <div class="field"><label for="kodiHost" data-i18n="s.ha.address">Address</label><input id="kodiHost" type="text" data-bind="kodi.host" maxlength="253" placeholder="192.168.1.20" autocomplete="off" spellcheck="false"></div>
+            <div class="field"><label for="kodiPort" data-i18n="s.lhm.port">Port</label><input id="kodiPort" type="number" min="1" max="65535" data-bind="kodi.port" data-type="int"></div>
+            <div class="field"><label for="kodiUser" data-i18n="s.mqtt.user">User name</label><input id="kodiUser" type="text" data-bind="kodi.user" maxlength="128" placeholder="kodi" autocomplete="off" spellcheck="false"></div>
+            <div class="field"><label for="kodiPassword" data-i18n="s.obs.password">Password</label><input id="kodiPassword" type="password" maxlength="256" autocomplete="new-password" aria-describedby="kodiPasswordAgain">
+              <span class="hint" id="kodiPasswordAgain" data-i18n="s.kodi.again" hidden>The address or the user name changed: enter the password again.</span>
+              <button class="btn sm" id="kodiPasswordRemove" data-i18n="s.mqtt.removePassword" hidden>Remove the saved password</button></div>
+          </div>
+          <div class="row" style="margin-bottom:12px"><button class="btn sm" id="kodiTest" data-i18n="s.test">Test</button><span class="hint" id="kodiState" role="status"></span></div>
+        </div>
+        <div id="mediaArtworkRow" hidden>
+          <div class="field" style="margin-top:12px">
+            <label for="mediaArtworkOrigin" data-i18n="s.mediaArt.origin">Trusted artwork server</label>
+            <input id="mediaArtworkOrigin" type="url" data-bind="mediaArtworkOrigin" placeholder="http://localhost:8096" aria-describedby="mediaArtworkHint" spellcheck="false" autocomplete="off">
+          </div>
+          <p class="hint" id="mediaArtworkHint" data-i18n="s.mediaArt.hint">Allow PhoneBox to fetch the artwork your player reports from this server. Enter its scheme, host and port. Leave empty to allow only public HTTP(S) sources.</p>
+        </div>
       </div>
 
       <div class="card" data-area="data">
@@ -1178,7 +1230,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       <div class="card" data-status="mail.enabled" data-area="connections" id="mailCard">
         <h3 data-i18n="s.mail.title">Mail</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="mail.enabled" aria-labelledby="mailEnabledLabel"><span></span></label> <span id="mailEnabledLabel" data-i18n="s.mail.enable">Count unread mail (for the Mail widget and the "there is unread mail" rule)</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.mail.hint">Counts only: the agent signs in to each IMAP account over TLS and asks the server how many messages are unread in each folder, only while a Mail widget or an enabled rule uses the account. It never opens a folder, reads a message or marks anything read. For Gmail and most providers, make an app password. The server, the user name and the password stay on this computer and never reach the phone or the log; the password is write-only. See docs/MAIL.md.</p>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.mail.hint">Counts by default: the agent signs in to each IMAP account over TLS and asks the server how many messages are unread in each folder, only while a Mail widget or an enabled rule uses the account. By default it never opens a folder or reads a message; a Mail widget with its option for the latest senders and subjects reads those from the headers of the newest few unread messages, in folders opened read-only. It never marks anything read. For Gmail and most providers, make an app password. The server, the user name and the password stay on this computer and never reach the phone or the log; the password is write-only. See docs/MAIL.md.</p>
         <div class="field" style="max-width:220px"><label for="mailEvery" data-i18n="s.mail.every">Count every (seconds, at least 60)</label><input id="mailEvery" type="number" min="60" max="3600" data-bind="mail.everySec" data-type="int"></div>
         <div id="mailAccounts"></div>
         <button class="btn sm" id="mailAdd" data-i18n="s.mail.add">＋ Add an account</button>
@@ -1320,6 +1372,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         </div>
         <p class="hint" style="margin:-4px 0 12px" data-i18n="s.artTint.hint">Vivid and Immersive colour the page with the cover's main colours, kept dark or light enough for the text. A page can have its own level in Page appearance; it then keeps it whatever is chosen here.</p>
         <label class="check" style="margin-bottom:12px"><input type="checkbox" data-bind="display.eInk"> <span data-i18n="s.display.eInk">E-ink screen</span></label>
+        <label class="check" style="display:flex;margin:0 0 12px;margin-inline-start:26px"><input type="checkbox" id="eInkContrast" data-bind="display.eInkContrast"> <span data-i18n="s.display.eInkContrast">High contrast (White theme)</span></label>
         <label class="check" style="margin-bottom:12px"><input type="checkbox" data-bind="display.noShadows"> <span data-i18n="s.display.noShadows">Disable shadows</span></label>
         <div class="field" style="max-width:420px">
           <label for="widgetFill"><span data-i18n="s.display.widgetFill">Widget background fill</span> <output id="widgetFillValue" for="widgetFill">100%</output></label>
@@ -1405,6 +1458,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <select id="finishStyle" data-bind="display.finishStyle"><option value="banner" data-i18n="s.display.finishStyle.banner">Banner</option><option value="card" data-i18n="s.display.finishStyle.card">Full-screen card</option></select></div>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.finishToastSec">How long the finished message stays (seconds)</label>
           <select data-bind="display.finishToastSec" data-type="int"><option value="3">3</option><option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="30">30</option><option value="0" data-i18n="s.display.finishToastSec.tap">Until tapped</option></select></div>
+        <label class="check"><input type="checkbox" id="sessionTap" data-bind="display.sessionTap"> <span data-i18n="s.display.sessionTap">A tap on a session's message brings its window to the front on this computer (Windows, macOS)</span></label>
         <div class="row tone-row"><label class="check"><input type="checkbox" data-bind="display.finishSound"> <span id="finishSoundLbl" data-i18n="s.display.finishSound">Sound when a session finishes</span></label>
           <select id="finishTone" data-bind="display.finishTone" aria-label="Tone" data-i18n-aria="s.display.tone" aria-describedby="finishSoundLbl"><option value="beeps" data-i18n="s.display.tone.beeps">Two beeps</option><option value="rising" data-i18n="s.display.tone.rising">Rising</option><option value="falling" data-i18n="s.display.tone.falling">Falling</option><option value="dingdong" data-i18n="s.display.tone.dingdong">Ding-dong</option><option value="bell" data-i18n="s.display.tone.bell">Soft bell</option></select>
           <button type="button" class="btn sm" id="finishTonePlay" aria-describedby="finishSoundLbl" onclick="playTone('finish')" data-i18n="s.display.tone.play">Play</button>
@@ -1426,10 +1480,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <button type="button" class="btn sm" id="notifyToneUpload" aria-describedby="notifySoundLbl" onclick="$('notifyToneFile').click()" data-i18n="s.display.tone.upload">Upload</button>
           <button type="button" class="btn sm" id="notifyToneClear" hidden aria-describedby="notifySoundLbl" onclick="clearTone('notify')" data-i18n="s.display.tone.clear">Clear</button>
           <input type="file" id="notifyToneFile" hidden accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" onchange="uploadTone('notify', this)"></div>
+        <div class="field" style="max-width:420px"><label for="notifyWith" data-i18n="s.display.notifyWith">When a notification arrives</label>
+          <select id="notifyWith" data-bind="display.notifyWith" aria-describedby="notifyWithHint"><option value="both" data-i18n="s.display.notifyWith.both">Message and vibration</option><option value="show" data-i18n="s.display.notifyWith.show">Message only</option><option value="vibrate" data-i18n="s.display.notifyWith.vibrate">Vibration only</option></select>
+          <span class="hint" id="notifyWithHint" data-i18n="s.display.notifyWith.hint">It is in the Notifications widget either way. The message still shows when the phone can't vibrate, such as with vibration off. A webhook that asks for a vibration gets it.</span></div>
         <label class="check"><input type="checkbox" data-bind="display.notifySpeak"> <span data-i18n="s.display.notifySpeak">Let notifications speak</span></label>
         <label class="check"><input type="checkbox" data-bind="display.tapSound"> <span data-i18n="s.display.tapSound">Click when you tap a button or a widget</span></label>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.finishSoundVolume">Sound volume (% of the phone's media volume)</label><input type="number" min="10" max="100" data-bind="display.finishSoundVolume" data-type="int"></div>
         <label class="check"><input type="checkbox" data-bind="display.volumeKeys"> <span data-i18n="s.display.volumeKeys">The phone's volume keys switch pages</span></label>
+        <label class="check"><input type="checkbox" data-bind="display.volumeKeysSwap"> <span data-i18n="s.display.volumeKeysSwap">Reverse the volume keys: they turn the pages the other way round</span></label>
         <label class="check"><input type="checkbox" data-bind="display.autoBrightness"> <span data-i18n="s.display.autoBrightness">Brightness follows the room (light sensor)</span></label>
         <label class="check"><input type="checkbox" id="controlsTopOpt" data-bind="display.controlsTop"> <span data-i18n="s.display.controlsTop">Page dots and the Allow / Deny buttons at the top of the screen</span></label>
         <label class="check"><input type="checkbox" data-bind="display.minimizeButton"> <span data-i18n="s.display.minimizeButton">A small Minimize button in the corner of the panel</span></label>
@@ -1933,6 +1991,14 @@ codex</pre>
         <p class="hint" style="margin:0 0 8px" data-i18n="s.conn.usbReconnectHint">For a phone that stays plugged in. A computer that is still starting can look like a wall charger to the phone, which then only charges until the cable is plugged in again. A small script on the phone (Android 9 or later) makes it look again, for about 5 minutes. The agent starts it whenever the phone connects over USB; it ends when the phone restarts or you turn this off. Tried on one phone so far (Pixel 6).</p>
         <div class="opt-section" data-i18n="s.conn.wifiAdb">Wi-Fi ADB</div>
         <p class="hint" style="margin:0 0 10px" data-i18n="s.conn.wifiAdbHint">Android 11 or later, on the same network as this computer: open Developer options › Wireless debugging and tap “Pair device with pairing code”. Enter the IP address, port and code it shows, then connect with the IP address and port on the Wireless debugging screen itself (another port). A connected phone is an ADB device like one on USB: choose it under “Phone to use”, and Updates installs the app over Wi-Fi.</p>
+        <div class="field" id="wifiAdbQr">
+          <div class="row" style="gap:10px"><button class="btn sm" type="button" id="wifiAdbQrShow" data-i18n="s.conn.qrShow">Pair with a QR code</button>
+            <button class="btn sm" type="button" id="wifiAdbQrHide" hidden data-i18n="s.conn.qrHide">Hide the code</button>
+            <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="wifiAdbQrRemember"> <span data-i18n="s.conn.wifiRemember">Remember this phone</span></label></div>
+          <img id="wifiAdbQrCode" hidden width="220" height="220" alt="QR" style="margin-top:8px;border-radius:8px;background:#fff">
+          <p class="hint" id="wifiAdbQrHint" hidden data-i18n="s.conn.qrHint">On the phone, open Developer options › Wireless debugging › Pair device with QR code and point the camera at this code.</p>
+          <p class="hint" id="wifiAdbQrStatus" role="status" aria-live="polite"></p>
+        </div>
         <div class="grid2" id="wifiAdb">
           <div class="field">
             <label for="wifiAdbPairAddress" data-i18n="s.conn.wifiPairAddress">Pairing IP address and port</label>
@@ -2118,6 +2184,10 @@ codex</pre>
 <script src="../panel/locale-zz-quota-remaining.js"></script>
 <script src="../panel/locale-zz-metric-details.js"></script>
 <script src="../panel/locale-zz-disk-metric.js"></script>
+<script src="../panel/locale-zz-disk-rates.js"></script>
+<script src="../panel/locale-zz-disk-temp.js"></script>
+<script src="../panel/locale-zz-sensor-sources.js"></script>
+<script src="../panel/locale-zz-any-sensor.js"></script>
 <script src="../panel/locale-zz-pc-battery.js"></script>
 <script src="../panel/locale-zz-pixel-shift.js"></script>
 <script src="../panel/locale-zz-album-tint.js"></script>
@@ -2150,6 +2220,8 @@ codex</pre>
 <script src="../panel/locale-zz-task-lists.js"></script>
 <script src="../panel/locale-zz-gitea.js"></script>
 <script src="../panel/locale-zz-mail.js"></script>
+<script src="../panel/locale-zz-mail-latest.js"></script>
+<script src="../panel/locale-zz-mail-from.js"></script>
 <script src="../panel/locale-zz-jellyfin.js"></script>
 <script src="../panel/locale-zz-isp.js"></script>
 <script src="../panel/locale-zz-computertime.js"></script>
@@ -2166,6 +2238,8 @@ codex</pre>
 <script src="../panel/locale-zz-phoneapps.js"></script>
 <script src="../panel/locale-zz-computernotifications.js"></script>
 <script src="../panel/locale-zz-wifiadb.js"></script>
+<script src="../panel/locale-zz-kodi.js"></script>
+<script src="../panel/locale-zz-notify-with.js"></script>
 <script src="../panel/locale-zz-phonechoice.js"></script>
 <script src="../panel/locale-zz-tones.js"></script>
 <script src="../panel/locale-zz-appupdate.js"></script>
@@ -2187,15 +2261,19 @@ codex</pre>
 <script src="../panel/locale-zz-customfont.js"></script>
 <script src="../panel/locale-zz-quiet-themes.js"></script>
 <script src="../panel/locale-zz-tab-camera.js"></script>
+<script src="../panel/locale-zz-onvif.js"></script>
 <script src="../panel/locale-zz-phone-access.js"></script>
 <script src="../panel/locale-zz-lan-extra-hosts.js"></script>
 <script src="../panel/locale-zz-stack-attention.js"></script>
+<script src="../panel/locale-zz-session-tap.js"></script>
+<script src="../panel/locale-zz-stack-media.js"></script>
 <script src="../panel/locale-zz-high-risk-tap.js"></script>
 <script src="../panel/locale-zz-media-artwork.js"></script>
 <script src="../panel/locale-zz-media-source.js"></script>
 <script src="../panel/locale-zz-pc-look.js"></script>
 <script src="../panel/locale-zz-camera-enlarge.js"></script>
 <script src="../panel/locale-zz-camera-control.js"></script>
+<script src="../panel/locale-zz-camera-highlight.js"></script>
 <script src="../panel/locale-zz-phonequeue.js"></script>
 <script src="../panel/locale-zz-browser-panel.js"></script>
 <script src="../panel/locale-zz-plugins.js"></script>
@@ -2226,6 +2304,7 @@ codex</pre>
 <script src="../panel/locale-zz-battery-time.js"></script>
 <script src="../panel/locale-zz-dev-servers.js"></script>
 <script src="../panel/locale-zz-games.js"></script>
+<script src="../panel/locale-zz-rtss.js"></script>
 <script src="../panel/locale-zz-output-icons.js"></script>
 <script src="../panel/locale-zz-quota-accounts.js"></script>
 <script src="../panel/locale-zz-quota-limits.js"></script>
@@ -2237,6 +2316,7 @@ codex</pre>
 <script src="../panel/locale-zz-other-pcs.js"></script>
 <script src="../panel/locale-zz-codex-profiles.js"></script>
 <script src="../panel/locale-zz-screens-key.js"></script>
+<script src="../panel/locale-zz-sessions-summary.js"></script>
 <script src="../panel/locale-zz-lyric-styles.js"></script>
 <script src="../panel/locale-zz-packaged.js"></script>
 <script src="../panel/locale-zz-page-edges-cutout.js"></script>
@@ -2250,12 +2330,21 @@ codex</pre>
 <script src="../panel/locale-zz-processes-group.js"></script>
 <script src="../panel/locale-zz-bluetooth-mic.js"></script>
 <script src="../panel/locale-zz-new-year.js"></script>
+<script src="../panel/locale-zz-html-wake.js"></script>
 <script src="../panel/locale-zz-battery-setup.js"></script>
 <script src="../panel/locale-zz-worldclock.js"></script>
+<script src="../panel/locale-zz-lyrics-files.js"></script>
 <script src="../panel/locale-zz-extra-folder-quota.js"></script>
 <script src="../panel/locale-zz-photobg-fit.js"></script>
 <script src="../panel/locale-zz-antigravity-approvals.js"></script>
 <script src="../panel/locale-zz-linux-lock.js"></script>
+<script src="../panel/locale-zz-checklist-streaks.js"></script>
+<script src="../panel/locale-zz-cpu-details.js"></script>
+<script src="../panel/locale-zz-media-buttons.js"></script>
+<script src="../panel/locale-zz-media-apps.js"></script>
+<script src="../panel/locale-zz-clock-card.js"></script>
+<script src="../panel/locale-zz-notify-sound-key.js"></script>
+<script src="../panel/locale-zz-eink-contrast.js"></script>
 <script src="../panel/locale-zz-quota-active-hours.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
@@ -2509,6 +2598,7 @@ const PRESETS_LINUX = [
   ['builtin:monitor-off', 'Built-in: turn monitors off (X11)'],
   ['builtin:lock', 'Built-in: lock the session'],
   ['builtin:wake', 'Built-in: wake a computer (Wake-on-LAN; args: MAC)'],
+  ['builtin:notify-sound', 'Built-in: notification sound on / off (args: on or off to set it)'],
 ];
 const PRESETS_MACOS = [
   ['', 'Pick a preset…'],
@@ -2520,10 +2610,11 @@ const PRESETS_MACOS = [
   ['builtin:monitor-off', 'Built-in: sleep the display'],
   ['builtin:lock', 'Built-in: lock (sleeps the display)'],
   ['builtin:wake', 'Built-in: wake a computer (Wake-on-LAN; args: MAC)'],
+  ['builtin:notify-sound', 'Built-in: notification sound on / off (args: on or off to set it)'],
 ];
 const presets = () => (osName === 'linux' ? PRESETS_LINUX : osName === 'macos' ? PRESETS_MACOS : PRESETS);
 // keys that read their on / off state from the computer (Shortcuts.HasOwnState)
-const OWN_STATE_CMDS = ['builtin:mute', 'builtin:screens', 'builtin:phone-mic'];
+const OWN_STATE_CMDS = ['builtin:mute', 'builtin:screens', 'builtin:phone-mic', 'builtin:phone-mic-power', 'builtin:notify-sound'];
 const ownState = (cmd) => OWN_STATE_CMDS.includes((cmd || '').trim());
 const PRESETS = [
   ['', 'Pick a preset…'],
@@ -2539,7 +2630,9 @@ const PRESETS = [
   ['builtin:screens', 'Built-in: screens off / on (one key, each monitor)'],
   ['builtin:lock', 'Built-in: lock the PC'],
   ['builtin:wake', 'Built-in: wake a computer (Wake-on-LAN; args: MAC)'],
+  ['builtin:notify-sound', 'Built-in: notification sound on / off (args: on or off to set it)'],
   ['builtin:phone-mic', 'Built-in: phone mic mute / unmute (args: mute or unmute to set it)'],
+  ['builtin:phone-mic-power', 'Built-in: phone mic on / off (args: on or off to set it)'],
 ];
 
 let cfg = null;        // settings being edited
@@ -3475,16 +3568,29 @@ function startDrag(e, w, i, mode) {
   if (!plan && !begin()) return;
 
   const onThisLayout = () => curPage() === p && editorScreen() === screen && (!el || el.isConnected);
+  // Where the two go when they change places (#1485): two of one size take each other's place. Two that share a row and
+  // its height, or a column and its width, change their order there and keep their outer edges, whatever their sizes.
+  const swapPlaces = (dest) => {
+    if (dest.w === s.w && dest.h === s.h) return { mine: { x: dest.x, y: dest.y }, theirs: { x: s.x, y: s.y } };
+    const along = dest.y === s.y && dest.h === s.h ? ['x', 'w'] : dest.x === s.x && dest.w === s.w ? ['y', 'h'] : null;
+    if (!along) return null;
+    const [axis, size] = along, start = Math.min(s[axis], dest[axis]), end = Math.max(s[axis] + s[size], dest[axis] + dest[size]);
+    if (s[size] + dest[size] > end - start) return null;   // they lie on each other (an imported page): there is no order to change
+    const first = { x: s.x, y: s.y, [axis]: start }, last = (o) => ({ x: s.x, y: s.y, [axis]: end - o[size] });
+    return s[axis] < dest[axis] ? { mine: last(s), theirs: first } : { mine: first, theirs: last(dest) };
+  };
   const swapAt = (ev) => {
     if (mode !== 'move' || s.x + s.w > cols || s.y + s.h > rows) return null;
     const tile = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.wb');
     if (tile?.parentElement !== canvas || tile === el) return null;
     const other = p.widgets[Number(tile.dataset.i)], dest = position(other);
-    if (!dest || dest.w !== s.w || dest.h !== s.h || dest.x + dest.w > cols || dest.y + dest.h > rows) return null;
+    if (!dest || dest.x + dest.w > cols || dest.y + dest.h > rows) return null;
+    const to = swapPlaces(dest);
+    if (!to) return null;
     const remaining = (widget) => widget === w || widget === other ? null : position(widget);
-    if (overlaps(p, null, s.x, s.y, s.w, s.h, remaining) ||
-        overlaps(p, null, dest.x, dest.y, dest.w, dest.h, remaining)) return null;
-    return { tile, dest };
+    if (overlaps(p, null, to.mine.x, to.mine.y, s.w, s.h, remaining) ||
+        overlaps(p, null, to.theirs.x, to.theirs.y, dest.w, dest.h, remaining)) return null;
+    return { tile, dest, to };
   };
   const showSwap = (target) => {
     if (swap?.tile !== target?.tile) {
@@ -3535,9 +3641,8 @@ function startDrag(e, w, i, mode) {
     if (save) {
       if (plan) applyUpright(p, plan);
       if (target) {
-        const { x, y } = target.dest;
-        Object.assign(target.dest, { x: s.x, y: s.y });
-        Object.assign(at, { x, y });
+        Object.assign(target.dest, target.to.theirs);
+        Object.assign(at, target.to.mine);
       } else Object.assign(at, next);
       changed();
     }
@@ -3866,9 +3971,9 @@ function renderInspector() {
 }
 
 /** Card types that can ask a Smart Stack for attention (#1491). */
-const STACK_ATTENTION_TYPES = ['html'];
-// only a Custom HTML card with its own HTML can ask for attention today (phonebox.attention, #1491): a web page by
-// address gets no window.phonebox
+const STACK_ATTENTION_TYPES = ['html', 'media'];
+// a Custom HTML card with its own HTML asks through phonebox.attention (#1491): a web page by address gets no
+// window.phonebox. Now playing asks by itself while something plays
 const stackCardCanAsk = (item) => STACK_ATTENTION_TYPES.includes(item.type) && !/^https?:\/\/[^\s]+$/i.test(String(item.options?.url || '').trim());
 function renderStackWidgetsOption(w, o) {
   const items = getStackItems(w, o);
@@ -3990,9 +4095,9 @@ function renderStackWidgetsOption(w, o) {
         h('label', { class: 'check' },
           h('input', { type: 'checkbox', class: 'stack-attention-only', checked: item.attentionOnly === true,
             onchange: (e) => { if (e.target.checked) item.attentionOnly = true; else delete item.attentionOnly; save(false); } }),
-          h('span', {}, tc('Only when it asks for attention'))),
+          h('span', {}, tc(item.type === 'media' ? 'Only while something plays' : 'Only when it asks for attention'))),
         h('p', { class: 'hint', style: { margin: '2px 0 8px', fontSize: '12px' } },
-          tc('Shown only while its page asks with phonebox.attention(true).')),
+          tc(item.type === 'media' ? 'Comes to the front when something plays and leaves a minute after it stops.' : 'Shown only while its page asks with phonebox.attention(true).')),
       ] : [];
       const syncAttentionRows = () => {
         const can = stackCardCanAsk(item);
@@ -4275,6 +4380,8 @@ function optionField(w, o, onValChange, stack) {
           fill(ringOn(merged));
         }).catch(() => {});
       }
+      // Now playing: which of this computer's apps count is one choice for the agent, shown here next to Source (#1826)
+      if (w.type === 'media' && o.key === 'source') return field(select, mediaAppsLine());
       return field(select);
     }
     case 'multi': {
@@ -4486,6 +4593,40 @@ function optionField(w, o, onValChange, stack) {
       fill(null);
       load();
       return field(h('div', { class: 'row', style: { gap: '8px' } }, select, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))));
+    }
+    case 'sensor': {
+      // One of LibreHardwareMonitor's sensors (#1345), grouped by hardware, with a search over both names. A saved one
+      // that is not listed now stays, marked unavailable, so saving doesn't drop it.
+      let selected = typeof v === 'string' ? v : '', all = null;
+      const select = h('select', { onchange: (e) => { selected = e.target.value; set(o.key, selected); } });
+      const note = h('span', { class: 'hint', hidden: true }, t('s.sensor.needs'));
+      const search = h('input', { type: 'search', placeholder: t('s.sensor.search'), 'aria-label': t('s.sensor.search'), oninput: () => fill() });
+      const fill = () => {
+        const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+        const groups = new Map();
+        for (const r of all || []) {
+          if (r.id !== selected && !words.every((x) => `${r.hardware} ${r.name} ${r.unit}`.toLowerCase().includes(x))) continue;
+          if (!groups.has(r.hardware)) groups.set(r.hardware, []);
+          groups.get(r.hardware).push(h('option', { value: r.id, selected: r.id === selected }, `${r.name} (${+r.value.toFixed(2)}${r.unit ? ' ' + r.unit : ''})`));
+        }
+        const gone = selected && !(all || []).some((r) => r.id === selected);
+        select.replaceChildren(h('option', { value: '', selected: !selected }, t('s.sensor.none')),
+          ...(gone ? [h('option', { value: selected, selected: true }, all ? t('s.js.unavailable') + ' ' + selected : selected)] : []),
+          ...[...groups].map(([name, options]) => h('optgroup', { label: name || '—' }, ...options)));
+      };
+      let seq = 0;
+      const load = async () => {
+        const mine = ++seq;
+        let list = null;
+        try { list = (await (await fetch('/api/sensors')).json()).sensors; } catch (_) { }
+        if (mine !== seq) return;
+        all = Array.isArray(list) ? list.filter((r) => typeof r?.id === 'string' && Number.isFinite(r.value)) : null;
+        note.hidden = !!all;
+        fill();
+      };
+      fill();
+      load();
+      return field(h('div', { class: 'row', style: { gap: '8px' } }, search, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))), select, note);
     }
     case 'control-target': {
       let selected = v;
@@ -5717,7 +5858,7 @@ $('installApp').onclick = async () => {
 };
 // Settings › Phone connection › Wi-Fi ADB (#1213): pair with Wireless debugging, or connect adb to it. The agent answers
 // with a kind of error, never adb's own text; the fields stay disabled until it answers (it runs one adb at a time).
-const WIFI_ADB_ERRORS = ['address', 'code', 'adb', 'busy', 'wrongCode', 'unreachable', 'notPaired', 'pairFailed', 'connectFailed', 'identityMismatch', 'saveFailed'];
+const WIFI_ADB_ERRORS = ['address', 'code', 'adb', 'busy', 'wrongCode', 'unreachable', 'notPaired', 'pairFailed', 'connectFailed', 'identityMismatch', 'saveFailed', 'qrNoPort'];
 async function wifiAdb(pair) {
   const controls = [...$('wifiAdb').querySelectorAll('input, button')];
   if (controls.some((c) => c.disabled)) return;
@@ -5748,6 +5889,63 @@ async function wifiAdb(pair) {
     status.textContent = t('s.phoneMic.setupFailed'); // "Could not reach the agent."
   } finally {
     controls.forEach((c) => { c.disabled = false; });
+  }
+}
+// Pairing by QR code (#2317): the agent makes the code and looks for the phone that scanned it while this page asks how it
+// goes, once a second. The code's password is only in the picture.
+let wifiAdbQrId = null; // the code on screen; another one, or none, ends the asking
+let wifiAdbQrAsked = 0; // counts requests for a code: one hidden before its answer came is not shown
+const wifiAdbQrGone = (id) => { if (id) fetch('/api/adb/wifi/qr/hide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => { }); };
+function wifiAdbQrEnd(text) {
+  wifiAdbQrId = null;
+  $('wifiAdbQrCode').hidden = $('wifiAdbQrHint').hidden = $('wifiAdbQrHide').hidden = true;
+  $('wifiAdbQrCode').removeAttribute('src');
+  $('wifiAdbQrStatus').textContent = text;
+}
+async function wifiAdbQr() {
+  const button = $('wifiAdbQrShow'), asked = ++wifiAdbQrAsked;
+  button.disabled = true;
+  let shown;
+  try {
+    const r = await fetch('/api/adb/wifi/qr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ remember: $('wifiAdbQrRemember').checked }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { wifiAdbQrEnd(t('s.conn.wifiErr.' + (WIFI_ADB_ERRORS.includes(j.errorKind) ? j.errorKind : 'pairFailed'))); return; }
+    shown = j;
+  } catch { wifiAdbQrEnd(t('s.phoneMic.setupFailed')); return; } finally { button.disabled = false; }
+  if (asked !== wifiAdbQrAsked) { wifiAdbQrGone(shown.id); return; }
+  const id = wifiAdbQrId = shown.id;
+  // through an <img>, so the picture cannot run anything
+  $('wifiAdbQrCode').src = 'data:image/svg+xml;utf8,' + encodeURIComponent(shown.svg);
+  $('wifiAdbQrCode').hidden = $('wifiAdbQrHint').hidden = $('wifiAdbQrHide').hidden = false;
+  $('wifiAdbQrStatus').textContent = t('s.conn.qrWaiting', { n: shown.seconds });
+  let missed = 0;
+  while (wifiAdbQrId === id) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    if (wifiAdbQrId !== id) return;
+    // another card was opened: nothing is looked for while the code can't be seen
+    if ($('wifiAdbQr').offsetParent === null) { wifiAdbQrEnd(''); wifiAdbQrGone(id); return; }
+    let s = null;
+    try {
+      const r = await fetch('/api/adb/wifi/qr?id=' + encodeURIComponent(id));
+      if (r.ok) s = await r.json();
+      else if (r.status === 404) s = { state: 'expired' }; // another page shows a newer one, or the agent restarted
+    } catch { }
+    if (wifiAdbQrId !== id) return;
+    if (!s) { if (++missed >= 8) wifiAdbQrEnd(t('s.phoneMic.setupFailed')); continue; }
+    missed = 0;
+    if (s.state === 'waiting') {
+      const slow = shown.seconds - s.secondsLeft >= 45;
+      $('wifiAdbQrStatus').textContent = t('s.conn.qrWaiting', { n: s.secondsLeft }) + (slow ? ' ' + t('s.conn.qrSlow') : '');
+    } else if (s.state === 'connecting') {
+      $('wifiAdbQrCode').hidden = $('wifiAdbQrHint').hidden = true;
+      $('wifiAdbQrStatus').textContent = t('s.conn.qrConnecting');
+    } else if (s.state === 'done') {
+      wifiAdbQrEnd(t(s.remembered ? 's.conn.wifiConnected' : 's.conn.wifiConnectedOnly'));
+      setTimeout(loadInfo, 2500);
+    } else if (s.state === 'failed') {
+      wifiAdbQrEnd(t('s.conn.wifiErr.' + (WIFI_ADB_ERRORS.includes(s.errorKind) ? s.errorKind : 'pairFailed')));
+      setTimeout(loadInfo, 2500);
+    } else wifiAdbQrEnd(t('s.conn.qrExpired') + ' ' + t('s.conn.qrSlow'));
   }
 }
 // The remembered phones and how their automatic reconnect is doing (from /api/info). Each row: name, status, how it is
@@ -5803,6 +6001,13 @@ function renderWifiAdbPhones(info) {
 }
 $('wifiAdbPair').onclick = () => wifiAdb(true);
 $('wifiAdbConnect').onclick = () => wifiAdb(false);
+$('wifiAdbQrShow').onclick = () => wifiAdbQr();
+$('wifiAdbQrHide').onclick = () => {
+  const id = wifiAdbQrId;
+  wifiAdbQrAsked++;
+  wifiAdbQrEnd('');
+  wifiAdbQrGone(id);
+};
 for (const [id, pair] of [['wifiAdbPairAddress', true], ['wifiAdbCode', true], ['wifiAdbAddress', false]])
   $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); wifiAdb(pair); } });
 // Photo frame: show the fields of the chosen source; the Immich album list is only fetched on request
@@ -6736,6 +6941,41 @@ $('jellyfinConnect').onclick = async () => {
   $('jellyfinState').textContent = r.ok ? t('s.jellyfin.connected', { n: r.users.length }) : jellyfinError(r.errorKind);
 };
 
+// Kodi in Now playing (#1278): the password is write-only ("passwordSet" instead), and the agent keeps it only for the
+// address, port and user name it was saved for, so the page says when it has to be typed again.
+let kodiSavedFor = '', kodiSeq = 0; // the newest test: an older answer, or one for other values, is dropped
+const kodiPort = (k) => { const n = Math.trunc(+k?.port); return n > 0 && n <= 65535 ? n : 8080; }; // emptied: Kodi's own, as the agent takes it
+const kodiFor = (k) => JSON.stringify([String(k?.host ?? '').trim().toLowerCase(), kodiPort(k), String(k?.user ?? '').trim()]);
+function renderKodi() {
+  const k = cfg.kodi, moved = kodiFor(k) !== kodiSavedFor;
+  if (k.password === '') markRemoving(k);
+  const kept = !!k.passwordSet && k.password !== '';
+  $('kodiFields').hidden = k.enabled !== true;
+  if ($('kodiPassword').value !== (k.password ?? '')) $('kodiPassword').value = k.password ?? '';
+  $('kodiPassword').placeholder = kept && !moved ? '••••••••' : '';
+  $('kodiPasswordAgain').hidden = !(kept && moved && !k.password);
+  $('kodiPasswordRemove').hidden = !kept || moved;
+}
+const kodiChanged = () => { kodiSeq++; $('kodiState').textContent = ''; renderKodi(); };
+for (const id of ['kodiHost', 'kodiPort', 'kodiUser']) $(id).addEventListener('input', () => setTimeout(kodiChanged)); // once data-bind has written it
+document.querySelector('[data-bind="kodi.enabled"]').addEventListener('change', () => setTimeout(kodiChanged));
+$('kodiPassword').oninput = () => {
+  const k = cfg.kodi, typed = $('kodiPassword').value;
+  if (typed) k.password = typed;
+  else if (k.removing) k.password = ''; // removed first: it stays removed
+  else delete k.password;
+  kodiChanged(); changed();
+};
+$('kodiPasswordRemove').onclick = () => { markRemoving(cfg.kodi); cfg.kodi.password = ''; kodiChanged(); changed(); };
+$('kodiTest').onclick = async () => {
+  const seq = ++kodiSeq, form = cfg, { host, user, password } = cfg.kodi, port = kodiPort(cfg.kodi); // no password typed: the agent uses the saved one
+  $('kodiState').textContent = t('panel.connecting');
+  let r;
+  try { r = await (await fetch('/api/kodi/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ host, port, user, password }) })).json(); } catch (_) { r = {}; }
+  if (seq !== kodiSeq) return;
+  $('kodiState').textContent = form !== cfg ? '' : r.ok ? t('s.kodi.ok') : t('s.kodi.err.' + (['config', 'auth', 'notKodi'].includes(r.errorKind) ? r.errorKind : 'unreachable'));
+};
+
 // Computer time: the recorded apps, longest first; a click adds one to the ignore list (recorded apps go when it is saved)
 let computerTimeApps = null, computerTimeWhy = 'w.loading', computerTimeShown = '', computerTimeAsked = 0; // null: not read, which is not "nothing recorded"
 function renderComputerTimeApps() {
@@ -7233,6 +7473,81 @@ $('feedAdd').onclick = () => {
   renderFeeds(); changed();
 };
 $('feedImport').onclick = openFeedImportModal;
+// ---------------------------------------------------------------- Now playing: which apps count (#1826)
+// One choice for this computer (cfg.mediaApps): Now playing, the rules, the lyrics and the Control Deck follow it. The apps
+// offered are the ones this computer has now (GET /api/media/apps, which only this page can read); one that isn't running
+// can be added by name. The list stays on this computer.
+const MEDIA_APPS_MAX = 40;
+let mediaAppsSeen = []; // [{ key, name }]
+const sameApp = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+function mediaAppsCfg() {
+  cfg.mediaApps ??= { mode: 'all', apps: [] };
+  cfg.mediaApps.apps ??= [];
+  return cfg.mediaApps;
+}
+/** The mode as the agent reads it: trimmed, any case; anything else is "all". */
+function mediaAppsMode(m) {
+  const mode = String(m?.mode ?? '').trim().toLowerCase();
+  return ['only', 'except'].includes(mode) ? mode : 'all';
+}
+function renderMediaApps() {
+  const m = mediaAppsCfg();
+  const mode = mediaAppsMode(m);
+  $('mediaAppsMode').value = mode;
+  $('mediaAppsChoose').hidden = mode === 'all';
+  // the apps running now, then the chosen ones that aren't: each a box, checked while it is listed
+  const rows = mediaAppsSeen.map((p) => ({ key: p.key, label: p.name && !sameApp(p.name, p.key) ? `${p.name} (${p.key})` : p.key, names: [p.key, p.name] }));
+  for (const a of m.apps) if (!rows.some((r) => r.names.some((n) => sameApp(n, a)))) rows.push({ key: a, label: a, names: [a] });
+  const listed = (r) => m.apps.some((a) => r.names.some((n) => sameApp(n, a)));
+  $('mediaAppsList').replaceChildren(...rows.map((r) => h('label', { class: 'check', style: { display: 'flex', marginBottom: '6px' } },
+    h('input', { type: 'checkbox', checked: listed(r), disabled: !listed(r) && m.apps.length >= MEDIA_APPS_MAX, onchange: (e) => {
+      if (e.target.checked) { if (m.apps.length < MEDIA_APPS_MAX) m.apps.push(r.key); } else m.apps = m.apps.filter((a) => !r.names.some((n) => sameApp(n, a)));
+      renderMediaApps(); changed();
+    } }), r.label)));
+  $('mediaAppsNone').hidden = rows.length > 0;
+  $('mediaAppsEmpty').hidden = !(mode === 'only' && m.apps.length === 0);
+  $('mediaAppsFull').hidden = m.apps.length < MEDIA_APPS_MAX;
+  $('mediaAppsAdd').disabled = m.apps.length >= MEDIA_APPS_MAX;
+}
+function loadMediaApps() {
+  fetch('/api/media/apps').then((r) => r.ok ? r.json() : null).then((d) => {
+    const seen = (Array.isArray(d?.apps) ? d.apps : []).filter((p) => p && typeof p.key === 'string' && p.key.trim())
+      .map((p) => ({ key: p.key.trim(), name: typeof p.name === 'string' ? p.name.trim() : '' }));
+    if (JSON.stringify(seen) === JSON.stringify(mediaAppsSeen)) return; // drawn again only when it changed: a box keeps its focus
+    mediaAppsSeen = seen;
+    renderMediaApps();
+  }).catch(() => {});
+}
+// an app started while the choice is open shows up in it: asked again every few seconds while the list is on screen
+setInterval(() => { if (!document.hidden && $('mediaAppsChoose').offsetParent !== null) loadMediaApps(); }, 5000);
+$('mediaAppsMode').onchange = (e) => {
+  mediaAppsCfg().mode = e.target.value;
+  if (e.target.value !== 'all') loadMediaApps(); // the apps playing now, as the choice opens
+  renderMediaApps(); changed();
+};
+$('mediaAppsAdd').onclick = () => {
+  const m = mediaAppsCfg();
+  const name = $('mediaAppsName').value.trim().slice(0, 200).trim();
+  if (!name || m.apps.length >= MEDIA_APPS_MAX) return;
+  if (!m.apps.some((a) => sameApp(a, name))) m.apps.push(name);
+  $('mediaAppsName').value = '';
+  renderMediaApps(); changed();
+};
+$('mediaAppsName').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('mediaAppsAdd').click(); } };
+/** The widget editor's line under a Now playing widget's Source: which apps count, and the way to the card. */
+function mediaAppsLine() {
+  const m = mediaAppsCfg();
+  const n = m.apps.length;
+  const mode = mediaAppsMode(m);
+  const sum = mode === 'only' && n ? t('s.mediaApps.sumOnly', { n }) : mode === 'except' && n ? t('s.mediaApps.sumExcept', { n }) : t('s.mediaApps.sumAll');
+  return h('p', { class: 'hint', style: { margin: '4px 0 0' } }, t('s.mediaApps.widgetLine', { apps: sum }), ' ',
+    h('a', { href: '#s/data/mediaArtwork', onclick: (e) => {
+      e.preventDefault();
+      const card = $('mediaArtworkCard');
+      location.hash = `#s/${card.dataset.area}/${card.dataset.slug}`; route();
+      card.scrollIntoView({ block: 'start' });
+    } }, t('s.mediaApps.open')));
+}
 // ---------------------------------------------------------------- cameras
 // Ids are made here, not from the name: a widget points at its camera by id, so renaming one keeps its widgets.
 const cameraId = () => Array.from({ length: 12 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36)]).join('');
@@ -7243,22 +7558,121 @@ function renderCameras() {
   const screen = (c) => c.kind === 'desktop';
   // a browser tab has no address either: its row opens the page that shares it (the camera must be saved first)
   const tab = (c) => c.kind === 'tab';
-  $('cameraList').replaceChildren(...cfg.cameras.sources.map((c, i) => h('div', { class: 'cal-row cam-row' },
+  $('cameraList').replaceChildren(...cfg.cameras.sources.map((c, i) => {
+    const address = screen(c) || tab(c) ? null : h('input', { type: 'text', class: 'cal-url', value: c.url || '', placeholder: 'rtsp://user:password@192.168.1.20:554/stream1', spellcheck: 'false', autocomplete: 'off',
+      oninput: (e) => { c.url = e.target.value.trim(); onvifForget(c.id); changed(); } });
+    return h('div', { class: 'cal-row cam-row' },
     h('input', { type: 'text', value: c.name || '', maxlength: '60', placeholder: screen(c) ? t('s.camera.screenName') : tab(c) ? t('s.camera.tabName') : t('s.camera.name'), oninput: (e) => { c.name = e.target.value; changed(); } }),
     screen(c) ? h('span', { class: 'cal-url hint' }, t('s.camera.screenName'))
     : tab(c) ? h('span', { class: 'cal-url' }, h('button', { class: 'btn sm', onclick: () => window.PhoneBoxDemo
       // the web demo has no agent to serve the share page
       ? toast(t('s.camera.shareDemo'))
       : window.open('/cast?id=' + encodeURIComponent(c.id), '_blank') }, t('s.camera.share')))
-      : h('input', { type: 'text', class: 'cal-url', value: c.url || '', placeholder: 'rtsp://user:password@192.168.1.20:554/stream1', spellcheck: 'false', autocomplete: 'off',
-        oninput: (e) => { c.url = e.target.value.trim(); changed(); } }),
+      : address,
     h('select', { title: 'Pictures a second', onchange: (e) => { c.fps = +e.target.value; changed(); } },
       ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => h('option', { value: n, selected: (c.fps || 5) === n }, tcv('{n} fps', { n })))),
     screen(c) || tab(c) ? null : h('select', { title: 'RTSP transport', onchange: (e) => { c.transport = e.target.value; changed(); } },
       ...[['tcp', 'TCP'], ['udp', 'UDP']].map(([v, l]) => h('option', { value: v, selected: (c.transport || 'tcp') === v }, l))),
-    h('button', { class: 'btn sm danger', onclick: () => { cfg.cameras.sources.splice(i, 1); renderCameras(); changed(); } }, t('s.js.remove')))));
+    h('button', { class: 'btn sm danger', onclick: () => { onvifRows.delete(c.id); cfg.cameras.sources.splice(i, 1); renderCameras(); changed(); } }, t('s.js.remove')),
+    address ? onvifLine(c, address) : null);
+  }));
   // there is one screen
   $('cameraAddScreen').disabled = cfg.cameras.sources.some(screen);
+}
+// ---------------------------------------------------------------- finding a camera with ONVIF, in its own row
+// Both buttons only fill in the row's address field. The login typed here goes with that one request and is never saved.
+const onvifRows = new Map(); // camera id -> what its row is showing
+// the cameras of the last search: a stream address in the field names a host but not the port its ONVIF service is on
+let onvifCameras = [];
+const onvifHost = (address) => address.replace(/^[a-z]+:\/\//i, '').replace(/^[^/?#]*@/, '').match(/^(\[[^\]]*\]|[^:/?#]*)/)[1].toLowerCase();
+function onvifForget(id) {
+  const s = onvifRows.get(id);
+  if (!s) return;
+  // an answer still on its way was asked about the address as it was: it is not shown
+  onvifRows.delete(id);
+  s.line.replaceChildren(...s.buttons());
+}
+async function onvifPost(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+function onvifLine(c, address) {
+  const line = h('div', { class: 'cam-onvif' });
+  const fill = (value) => { c.url = value; address.value = value; const s = onvifRows.get(c.id); if (s) s.address = value; changed(); };
+  const state = () => {
+    let s = onvifRows.get(c.id);
+    if (!s) onvifRows.set(c.id, s = { address: c.url || '', msg: '', busy: false, cameras: null, login: null, streams: null });
+    s.line = line; s.buttons = buttons; s.draw = draw;
+    return s;
+  };
+  // a request: its answer goes to the row as it is by then, which a redraw of the list or an edited address replaced
+  const run = async (work) => {
+    const s = state();
+    Object.assign(s, { busy: true, msg: 's.searching', cameras: null, streams: null });
+    s.draw();
+    let apply;
+    try { apply = await work(); } catch { apply = { msg: 's.camera.noAnswer' }; }
+    if (onvifRows.get(c.id) !== s) return;
+    Object.assign(s, { busy: false, msg: '' }, apply);
+    s.draw();
+  };
+  const search = () => run(async () => {
+    const { cameras } = await onvifPost('/api/onvif/search', {});
+    onvifCameras = cameras;
+    return cameras.length ? { cameras, login: null } : { msg: 's.camera.noneFound' };
+  });
+  const askLogin = () => {
+    const s = state();
+    if (!c.url) { s.msg = 's.camera.needAddress'; s.draw(); return; }
+    // a login already written into the stream address is offered again
+    const part = (v) => { try { return decodeURIComponent(v); } catch { return v; } };
+    const [, user = '', password = ''] = c.url.match(/^rtsps?:\/\/([^:@/]*)(?::([^/]*))?@/i) || [];
+    Object.assign(s, { msg: '', cameras: null, streams: null, login: s.login || { user: part(user), password: part(password) } });
+    s.draw();
+    s.line.querySelector('input').focus();
+  };
+  const streams = () => run(async () => {
+    const login = state().login;
+    const known = /^rtsps?:/i.test(c.url) && onvifCameras.find((f) => onvifHost(f.address) === onvifHost(c.url));
+    // the login inside a stream address stays here: the two fields are what is sent
+    const r = await onvifPost('/api/onvif/streams', { address: known ? known.address : c.url.replace(/^([a-z]+:\/\/)?[^/?#]*@/i, '$1'), user: login.user, password: login.password });
+    return r.streams ? { streams: r.streams }
+      : { msg: 's.camera.' + ({ address: 'needAddress', notLocal: 'notLocal', login: 'badLogin', basic: 'basicOnly', noAnswer: 'noAnswer' }[r.error] || 'unusable') };
+  });
+  const pick = (first, items, label, chosen) => h('select', { 'aria-label': t(first), onchange: (e) => { if (e.target.value !== '') chosen(items[+e.target.value]); } },
+    h('option', { value: '' }, t(first)), ...items.map((x, n) => h('option', { value: n }, label(x))));
+  const buttons = () => {
+    const busy = onvifRows.get(c.id)?.busy;
+    return [h('button', { type: 'button', class: 'btn sm cam-search', disabled: !!busy, onclick: search }, t('s.camera.search')),
+      h('button', { type: 'button', class: 'btn sm cam-ask', disabled: !!busy, onclick: askLogin }, t('s.camera.ask'))];
+  };
+  const draw = () => {
+    const s = onvifRows.get(c.id);
+    const input = (key, label, type) => h('input', { type, value: s.login[key], placeholder: t(label), 'aria-label': t(label), spellcheck: 'false',
+      autocomplete: type === 'password' ? 'new-password' : 'off', oninput: (e) => { s.login[key] = e.target.value; },
+      onkeydown: (e) => { if (e.key === 'Enter' && !s.busy) { e.preventDefault(); streams(); } } });
+    line.replaceChildren(...[...buttons(),
+      s.cameras && pick('s.camera.pickFound', s.cameras, (x) => (x.name ? `${x.name} — ${x.address}` : x.address), (x) => {
+        fill(x.address);
+        Object.assign(s, { cameras: null, msg: 's.camera.thenAsk' });
+        draw();
+      }),
+      s.login && input('user', 's.mqtt.user', 'text'),
+      s.login && input('password', 's.obs.password', 'password'),
+      s.login && h('button', { type: 'button', class: 'btn sm cam-streams', disabled: s.busy, onclick: streams }, t('s.camera.streams')),
+      s.streams && pick('s.camera.pickStream', s.streams, (x) => x.name, (x) => {
+        fill(x.url);
+        // the typed password is not kept once the address has it
+        Object.assign(s, { streams: null, login: null, msg: 's.camera.streamSet' });
+        draw();
+      }),
+      h('span', { class: 'hint', role: 'status' }, s.msg ? t(s.msg) : '')].filter(Boolean));
+  };
+  // Revert puts another address under the same id: what was found, or is still being asked, for the edited one is dropped
+  if (onvifRows.has(c.id) && onvifRows.get(c.id).address !== (c.url || '')) onvifRows.delete(c.id);
+  if (onvifRows.has(c.id)) { state(); draw(); } else line.append(...buttons());
+  return line;
 }
 $('cameraAddTab').onclick = () => {
   cfg.cameras ??= { ffmpeg: '', sources: [] };
@@ -7542,6 +7956,7 @@ const TRIGGERS = {
   'website-down': { label: 'a website is down', match: 'any site (or: home|blog)' },
   'trello-due': { label: 'a Trello card is due (today or overdue)', match: 'any board (or: work|home)' },
   'mail-unread': { label: 'there is unread mail', match: 'any account (or: work|home)' },
+  'mail-from': { labelKey: 's.r.sn.c.mail-from', matchKey: 's.r.mailFromMatch' },
   always: { label: 'always (use the days and hours below)' },
   'discord-joined': { labelKey: 's.r.sn.c.discord-joined', matchKey: 's.r.discordMatch' },
   'discord-left': { labelKey: 's.r.sn.c.discord-left', matchKey: 's.r.discordMatch' },
@@ -7572,7 +7987,7 @@ const RULE_PRESETS = [
 let activeRules = [];
 
 function renderRules() {
-  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.mqtt ??= { enabled: false, port: 1883, transport: 'tcp', webSocketPath: '/mqtt', keepAliveSec: 60, cleanSession: true, subscriptions: [], actions: [] }; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false, bluetooth: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
+  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.lyrics ??= { folder: '', server: '' }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.mqtt ??= { enabled: false, port: 1883, transport: 'tcp', webSocketPath: '/mqtt', keepAliveSec: 60, cleanSession: true, subscriptions: [], actions: [] }; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false, bluetooth: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
   $('rulePresets').replaceChildren(...RULE_PRESETS.map(([label, make]) => h('button', { class: 'btn', onclick: () => {
     cfg.rules.push({ id: '', enabled: true, ...make() });
     renderRules(); changed();
@@ -7773,7 +8188,8 @@ function ruleCard(r, i) {
       h('button', { class: 'btn sm danger', onclick: () => { cfg.rules.splice(i, 1); renderRules(); changed(); } }, t('s.r.del'))),
     ...whenLine,
     h('div', { class: 'line' }, h('b', {}, t('s.r.then')), sel(r.then, pulse ? instantActions : ACTIONS, (v) => { if (v === 'goto' && !cfg.pages.some((p) => p.id === r.page)) r.page = cfg.pages[0]?.id || null; set('then', v, true); }), ...act),
-    r.then === 'night' ? h('span', { class: 'hint' }, t('s.r.onlyWhileNight')) :
+    r.then === 'night' ? h('span', { class: 'hint' }, t('s.r.onlyWhileNight')) : null,
+    r.then === 'night' ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: r.screenOff === true, onchange: (e) => set('screenOff', e.target.checked || undefined) }), t('s.r.screenOff')) :
       r.then !== 'notify' && !ruleUses(r, 'session-ended') ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: r.whileActive !== false, onchange: (e) => set('whileActive', e.target.checked, pulse && r.then === 'push') }),
         r.then === 'goto' ? t('s.r.onlyWhileGoto') : r.then === 'shortcut' ? t('s.r.onlyWhileShortcut') : t('s.r.onlyWhileValue')) : null,
     sentence,
@@ -7832,7 +8248,7 @@ function ruleSentence(r) {
     notify: () => r.text ? sn('then.notifyText', { text: r.text }) : sn('then.notify'),
     push: () => sn('then.push', { key: r.key || '…', value: r.pushValue ?? 'true' }),
     shortcut: () => sn('then.shortcut', { name: shortcut ? plain(shortcut.label) || shortcut.id : '…' }),
-    night: () => sn('then.night'),
+    night: () => sn(r.screenOff === true ? 'then.nightOff' : 'then.night'),
   }[r.then]?.() || '…';
   const out = [!group && !r.not && r.when === 'always' ? sn('ruleAlways', { then }) : sn('rule', { when, then })];
   if (r.then === 'night' || (r.then !== 'notify' && r.whileActive !== false && !ruleUses(r, 'session-ended'))) out.push(sn('undo.' + r.then));
@@ -8831,7 +9247,7 @@ function renderControlSettings() {
   const btn = (text, fn) => h('button',{class:'btn',type:'button',onclick:async e=>{
     const b=e.currentTarget;b.disabled=true;try{await fn();}catch(error){toast(error.message,true);}finally{b.disabled=false;}
   }},text);
-  root.replaceChildren(h('h3',{},'Control Deck'),h('p',{class:'hint'},t('s.cd.lead')));
+  root.replaceChildren(h('h3',{},tc('Control Deck')),h('p',{class:'hint'},t('s.cd.lead')));
   // The outputs the audio widgets list. One that is hidden but not connected now stays here, to be shown again.
   const outputList=h('div',{class:'opts',id:'cdOutputs'}), outputNote=h('p',{class:'hint',role:'status',hidden:true},t('s.cd.outputsFailed'));
   const hiddenOutputs=()=>[...new Set((Array.isArray(c.hiddenOutputs)?c.hiddenOutputs:[]).filter(id=>typeof id==='string' && id))];
@@ -9420,6 +9836,7 @@ function bindLanguage() {
     renderRules();
     renderCalendars();
     renderFeeds();
+    renderMediaApps();
     renderCameras();
     renderConsole();
     renderCharge();
@@ -9438,7 +9855,36 @@ function drawToastColorsReset() {
   $('toastColorsReset').disabled = !cfg.display?.toastBackground && !cfg.display?.toastTextColor;
 }
 
+// the same rule as the agent's LyricsService.ServerOf
+function checkLyricsServer() {
+  const v = (cfg.lyrics?.server || '').trim();
+  let ok = !v;
+  if (v) try { const u = new URL(v); ok = /^https:\/\//i.test(v) && !u.username && !u.password && !/[?#]/.test(v); } catch (_) { }
+  $('lyricsServerBad').hidden = ok;
+}
+// how many lyric files the typed folder has, or that it can't be used; asked a moment after the last key
+function checkLyricsFolder(wait = 0) {
+  clearTimeout(checkLyricsFolder.t);
+  const line = $('lyricsFiles'), folder = (cfg.lyrics?.folder || '').trim();
+  line.hidden = true;
+  if (!folder) return;
+  checkLyricsFolder.t = setTimeout(async () => {
+    let files;
+    try { files = (await (await fetch('/api/lyrics/files', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder }) })).json()).files; } catch (_) { return; }
+    if (folder !== (cfg.lyrics?.folder || '').trim()) return;
+    line.textContent = files == null ? t('s.lyrics.unusable') : t('s.lyrics.found', { n: files });
+    line.hidden = false;
+  }, wait);
+}
+
+// High contrast is part of the e-ink mode: without E-ink screen it changes nothing. Its value is kept.
+function drawEInkContrast() {
+  $('eInkContrast').disabled = !cfg.display?.eInk;
+}
+
 function bindForm() {
+  drawEInkContrast();
+  checkLyricsFolder(); checkLyricsServer();
   drawWallpaperCrop();
   drawToastColorsReset();
   renderAppearanceSettings();
@@ -9473,9 +9919,12 @@ function bindForm() {
       if (type === 'artTint') val = val === 'off' ? false : val === 'subtle' ? true : val;
       if (p === 'adbPath' && val === '') val = null;
       setPath(cfg, p, val);
+      if (p === 'lyrics.folder') checkLyricsFolder(600);
+      if (p === 'lyrics.server') checkLyricsServer();
       if (p === 'display.widgetFill') $('widgetFillValue').textContent = val + '%';
       if (PERCENT_OUTPUTS[p]) $(PERCENT_OUTPUTS[p]).textContent = val + '%';
       if (type === 'hex-opt') drawToastColorsReset();
+      if (p === 'display.eInk') drawEInkContrast();
       if (p === 'libreHardwareMonitorPort') renderLhmSetup();
       if (p === 'display.rotationSec') rotationPlaceholders();
       $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
@@ -9501,6 +9950,7 @@ function bindForm() {
   renderWebsites();
   renderMail();
   renderJellyfin();
+  renderKodi();
   readFreeboxPairing();
   renderComputerTimeApps();
   renderSlack();
@@ -9814,7 +10264,7 @@ async function loadInfo() {
     $('codexMcp').hidden = i.os !== 'windows';
     $('copilotWatchWslOption').hidden = osName !== 'windows';
     $('lhmHelp').hidden = osName !== 'windows';
-    $('mediaArtworkCard').hidden = osName !== 'linux';
+    $('mediaArtworkRow').hidden = osName !== 'linux';
     const lhm = i.sensors?.lhm;
     const lhmStatus = $('lhmStatus');
     // without LibreHardwareMonitor, MSI Afterburner may supply the CPU readings: connected, with its name
@@ -9825,6 +10275,27 @@ async function loadInfo() {
     if (afterburner) delete lhmStatus.dataset.i18n;
     else lhmStatus.dataset.i18n = lhmKey;
     if (lhmStatus.textContent !== lhmText) lhmStatus.textContent = lhmText;
+    const rtssHelp = $('rtssHelp');
+    if (rtssHelp) {
+      rtssHelp.hidden = osName !== 'windows';
+      const fpsInfo = i.fps;
+      const srcLabel = t(fpsInfo?.source === 'rtss' ? 's.rtss.rtss' : 's.rtss.collector');
+      $('rtssSource').textContent = srcLabel;
+      const rtss = fpsInfo?.rtss;
+      let rtssText = '';
+      if (fpsInfo?.source === 'rtss' && rtss) {
+        if (rtss.status === 'ok') {
+          const fpsPart = typeof rtss.fps === 'number' && Number.isFinite(rtss.fps) ? ` · ${Math.round(rtss.fps)} fps` : '';
+          const appPart = rtss.app ? ` · ${rtss.app}` : '';
+          const stKey = rtss.state === 'measuring' || rtss.state === 'paused' ? rtss.state : 'idle';
+          rtssText = ` · ${t('w.games.rtss.' + stKey)}${fpsPart}${appPart}`;
+        } else {
+          const code = ['not_installed', 'not_running', 'no_game', 'game_not_detected'].includes(rtss.status) ? rtss.status : 'not_running';
+          rtssText = ` · ${t('w.games.rtss.status.' + code)}`;
+        }
+      }
+      if ($('rtssStatus').textContent !== rtssText) $('rtssStatus').textContent = rtssText;
+    }
     $('cameraScreen').hidden = false;
     $('cameraAddScreen').hidden = osName !== 'windows'; // ffmpeg's gdigrab: Windows only; a browser tab works everywhere
     if ($('phoneMicCard')) { $('phoneMicCard').hidden = osName !== 'windows'; if (osName === 'windows') renderPhoneMicState(); }
@@ -9942,7 +10413,7 @@ function fillDefaults() {
   // the corrections of the interface text (Translations): there, even empty, so the last one taken back is no change
   if (!cfg.translations || typeof cfg.translations !== 'object' || Array.isArray(cfg.translations)) cfg.translations = {};
   cfg.batteries ??= { corsair: false };
-  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false, chat: false };
+  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.lyrics ??= { folder: '', server: '' }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false, chat: false };
   cfg.copilot = (cfg.copilot && typeof cfg.copilot === 'object' && !Array.isArray(cfg.copilot)) ? cfg.copilot : {};
   if (typeof cfg.copilot.sessions !== 'boolean') cfg.copilot.sessions = false;
   if (typeof cfg.copilot.watchWsl !== 'boolean') cfg.copilot.watchWsl = false;
@@ -9951,7 +10422,7 @@ function fillDefaults() {
   cfg.codexBar.activeHours = { ...DEFAULT_ACTIVE_HOURS, ...cfg.codexBar.activeHours };
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
     finishVibrationPattern: 'default', finishVibrationStrength: 'default',
-    showSeconds: true, computerTimeZone: false, newYearShow: true, weekStart: 'monday', vibrate: true, finishToast: true, finishToastSec: 3, finishStyle: 'banner', finishSound: false, approvalSound: false, notifySound: false, notifySpeak: false, tapSound: false, minimizeButton: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, vibratePageWrap: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, phoneCardEdit: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
+    showSeconds: true, computerTimeZone: false, newYearShow: true, weekStart: 'monday', vibrate: true, finishToast: true, finishToastSec: 3, finishStyle: 'banner', sessionTap: false, finishSound: false, approvalSound: false, notifySound: false, notifySpeak: false, tapSound: false, minimizeButton: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', notifyWith: 'both', finishSoundVolume: 70, volumeKeys: true, vibratePageWrap: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, phoneCardEdit: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
   cfg.display.vibratePageWrap = cfg.display.vibratePageWrap !== false; // on unless a real false
   cfg.display.notifySpeak = cfg.display.notifySpeak === true; // as minimizeButton below
   cfg.display.minimizeButton = cfg.display.minimizeButton === true; // the agent reads only a real true, so the box must not show a stored "true" text as on
@@ -9972,6 +10443,7 @@ function fillDefaults() {
   cfg.trueNas ??= { enabled: false, servers: [] };
   cfg.websites ??= { enabled: false, everySec: 60, sites: [] };
   cfg.jellyfin ??= { enabled: false };
+  cfg.kodi ??= { enabled: false, port: 8080 };
   cfg.isp ??= {};
   cfg.isp.freebox ??= { enabled: false };
   cfg.computerTime = { enabled: false, idleMin: 5, ignore: [], ...cfg.computerTime };
@@ -10248,7 +10720,7 @@ function renderSettings() {
   // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them
   if (window.PhoneBoxI18n) applyLanguageUi(cfg.display?.language || 'auto');
   else localizeCatalog();
-  renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
+  renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderMediaApps(); loadMediaApps(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
 }
 
 async function load({ keepView = false, submitted, submittedRows = null } = {}) {
@@ -10270,6 +10742,7 @@ async function load({ keepView = false, submitted, submittedRows = null } = {}) 
   forgetDeckPics();
   forgetPagePics();
   jellyfinSavedUrl = cfg.jellyfin?.url || ''; // the address the saved key belongs to
+  kodiSavedFor = kodiFor(cfg.kodi); // and the Kodi the saved password belongs to
   // the saved corrections of the interface text apply to this page too (i18n.js checks each one again); the panel
   // preview shows the ones being edited
   window.PhoneBoxI18n?.setOverrides?.(cfg.translations);
@@ -10322,7 +10795,7 @@ async function doSave() {
     return false;
   }
   if (!$('lhmHelp').hidden && !$('lhmPort').reportValidity()) return false;
-  if (!$('mediaArtworkCard').hidden && !$('mediaArtworkOrigin').checkValidity()) {
+  if (!$('mediaArtworkRow').hidden && !$('mediaArtworkOrigin').checkValidity()) {
     // the field may be in a setting that is not open (another one is): it is opened, so its message can be seen
     const art = $('mediaArtworkCard');
     if (art.offsetParent === null) { location.hash = `#s/${art.dataset.area}/${art.dataset.slug}`; route(); }
@@ -10788,7 +11261,7 @@ function trDrawList() {
 
 $('save').onclick = save;
 // one step in the pictures' queue: a picture chosen while it waits is uploaded after it, never halfway through
-$('revert').onclick = () => !phoneActionPending && queuePicture(() => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); renderTranslations(); bindForm(); if (githubHostsWanted) loadGitHubHosts(true); else resetGitHubHosts(); changed(); return restorePictures(); });
+$('revert').onclick = () => !phoneActionPending && queuePicture(() => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderMediaApps(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); renderTranslations(); bindForm(); if (githubHostsWanted) loadGitHubHosts(true); else resetGitHubHosts(); changed(); return restorePictures(); });
 // With two or more phones connected, the arrow next to Open on phone lists them (#1320). The ticks last until the page
 // is reloaded and are never saved: nothing ticked opens on every phone, as before.
 let openPhoneIds = new Set();
@@ -11651,7 +12124,7 @@ $('applyJson').onclick = () => {
     fillDefaults();
     $('jsonErr').textContent = '';
     forgetDeckPics();
-    renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); renderTranslations(); bindForm(); if (githubHostsWanted) loadGitHubHosts(true); else resetGitHubHosts(); changed(); toast(t('s.jsonLoaded'));
+    renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderMediaApps(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); renderTranslations(); bindForm(); if (githubHostsWanted) loadGitHubHosts(true); else resetGitHubHosts(); changed(); toast(t('s.jsonLoaded'));
   }
   catch (e) { $('jsonErr').textContent = e instanceof SyntaxError ? tc('Invalid settings JSON.') : e.message; }
 };

@@ -311,7 +311,7 @@ already off, turn *Stay awake* back on in the phone's Developer options, or run
 | | Windows | Linux | macOS |
 |---|---|---|---|
 | CPU, RAM, network, disks, ping | ✓ | ✓ | ✓ |
-| CPU temperature | LibreHardwareMonitor, or MSI Afterburner while it runs | ✓ (hwmon) | — |
+| CPU temperature | LibreHardwareMonitor, or MSI Afterburner while it runs | ✓ (hwmon) | ✓ (Apple silicon, macOS 14 or later) |
 | CPU power | LibreHardwareMonitor, or MSI Afterburner while it runs | RAPL, where the agent may read it (most distributions allow only root) | — |
 | GPU load, VRAM, temperature | Any vendor (Windows GPU counters); NVIDIA adds power, fan and clocks (`nvidia-smi`), AMD / Intel add them with LibreHardwareMonitor | NVIDIA (`nvidia-smi`), AMD (`amdgpu` sysfs), Intel (`i915` / `xe`: load and clock) | Apple silicon (`ioreg`); a discrete AMD GPU or eGPU in an Intel Mac adds its memory, temperature and power |
 | Now playing + controls | ✓ (apps in Windows' media controls) | ✓ (MPRIS via `playerctl`) | System media, including browser video, with `nowplaying-cli`; Spotify and Music fallback |
@@ -454,7 +454,12 @@ A phone with Android 11 or later can take app updates without the cable through 
 This is adb over Wi-Fi, separate from PhoneBox's own Wi-Fi pairing above (which needs no developer options):
 
 1. Put the phone on the same network as the computer and turn on *Developer options › Wireless debugging*.
-2. Tap *Pair device with pairing code*. In **Settings › Phone connection › Wi-Fi ADB**, enter the IP address and port
+2. The short way: in **Settings › Phone connection › Wi-Fi ADB** click **Pair with a QR code**, tap *Pair device with
+   QR code* on the phone and point its camera at the screen. PhoneBox pairs with the phone and connects to it; step
+   3 is needed only if the page says that it paired but did not find the connection port. To have the phone remembered,
+   tick **Remember this phone** next to that button first. The code works for two minutes, only while the page is open. The computer and the phone find each
+   other by mDNS, which some networks block (guest Wi-Fi, some VPNs); then type the code instead:
+   Tap *Pair device with pairing code*. In **Settings › Phone connection › Wi-Fi ADB**, enter the IP address and port
    the phone shows under the code (for example `192.168.1.20:37000`) and the six-digit code, and click **Pair**.
 3. Enter the IP address and port shown on the *Wireless debugging* screen itself (the same IP, another port) and
    click **Connect**. Pairing often connects by itself (by mDNS); then the phone is listed already.
@@ -637,7 +642,8 @@ saver); `adb logcat -b crash` tells which it is.
 
 <details><summary><b>I want the volume keys to change the phone's volume.</b></summary>
 
-Turn off **Settings › General › Display › The phone's volume keys switch pages**.
+Turn off **Settings › General › Display › The phone's volume keys switch pages**. If they turn the pages the wrong way round
+on your device, such as a smart display with its keys on the right, turn on **Reverse the volume keys** below it instead.
 </details>
 
 <details><summary><b>The update was not installed on the phone.</b></summary>

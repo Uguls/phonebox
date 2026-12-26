@@ -156,6 +156,8 @@ body.no-page-swipe #pager { touch-action: pan-y; }
   padding: max(10px, var(--shift-clear-top, 0px)) var(--pad-r)
     max(17px, var(--shift-clear-bottom, 0px)) var(--pad-l);
 }
+/* A page far from the one a start shows, until its turn comes (takeInLater, main.js). WebViews before 85 draw it at once. */
+.page.later { content-visibility: hidden; }
 /* Settings › Display › Use the cutout strip (#1940): the page's sides without the safe-area insets, so pages reach
    into the strip the window already draws under. The 10 / 17 px floors that keep the page dots clear, page buttons on
    a side, a sub-page's back button and the burn-in shift keep their clearances. */
@@ -597,6 +599,9 @@ body.toast-bg .tchg-a.delete, body.toast-bg .tchg-c .del { color: var(--toast-er
 /* ---------- clock ---------- */
 .w-clock { display: flex; flex-direction: column; justify-content: center; padding-inline-start: 2px; text-align: start; }
 .w-clock.clock-centered { padding-inline-start: 2px; padding-inline-end: 2px; text-align: center; }
+/* the clocks with their Card background option (#2466): the text keeps off the card's round corners */
+.w-clock.bare-card, .w.w-wordclock.bare-card { padding: 4px clamp(10px, 5cqmin, 20px); }
+.w-analog.bare-card { padding: clamp(4px, 2.5cqmin, 12px); }
 .w-clock.clock-centered > .status, .w-clock.clock-centered > .wx { align-self: center; width: fit-content; max-width: 100%; }
 .status { font-size: 11.5px; font-size: clamp(10px, 5cqh, 12.5px); color: var(--muted); display: flex; align-items: center; gap: 5px; letter-spacing: .02em; white-space: nowrap; overflow: hidden; }
 .status .sep { color: var(--dim); }
@@ -812,6 +817,9 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
   text-align: center; padding: 16px; background: rgba(6, 8, 11, .85); font-size: 12.5px; color: var(--muted);
 }
 .offline-msg b { font-size: 15px; color: var(--text); font-weight: 600; }
+.offline-msg .ps-btn { margin-top: 4px; min-height: 40px; color: var(--text); }
+@container (max-height: 200px) { .offline-msg { padding: 8px 12px; gap: 4px; } .offline-msg .ps-btn { margin-top: 0; min-height: 36px; padding: 6px 14px; } }
+@container (max-height: 160px) { .offline-msg .ps-btn { display: none; } }
 body.offline .offline-msg { display: flex; }
 body.offline .w-media.phone-song .offline-msg { display: none; }
 @container (max-height: 150px) { .w-media .m-progress { display: none; } .w-media .m-skips { display: none; } .w-media .m-lyric { display: none; } }
@@ -820,7 +828,22 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
    150px and the volume row 68px plus the slider: a narrow widget drops the number first and keeps a 32px slider (#858). */
 @container (max-width: 250px) { .w-media .vol-val { display: none; } }
 @container (max-width: 224px) { .w-media .vol { display: none; } }
+/* Button size (an option of the widget, #1826): as big as it says where the card has the room, never under the normal size.
+   The volume row goes earlier then, by the same count as above. */
+@container (max-width: 300px) { .w-media.media-btn-large .vol-val { display: none; } }
+@container (max-width: 275px) { .w-media.media-btn-large .vol { display: none; } }
+@container (max-width: 360px) { .w-media.media-btn-xlarge .vol-val { display: none; } }
+@container (max-width: 335px) { .w-media.media-btn-xlarge .vol { display: none; } }
+.w-media.media-btn-none [data-media=prev], .w-media.media-btn-none [data-media=playpause], .w-media.media-btn-none [data-media=next] { display: none; }
 @container (min-height: 230px) and (min-width: 420px) { .w-media .ic.play { width: 62px; height: 62px; } .w-media .ic { width: 52px; height: 52px; } }
+.w-media.media-btn-large [data-media=prev], .w-media.media-btn-large [data-media=next] { width: max(44px, min(60px, 22cqw, 36cqh)); height: max(44px, min(60px, 22cqw, 36cqh)); }
+.w-media.media-btn-large [data-media=playpause] { width: max(50px, min(74px, 27cqw, 45cqh)); height: max(50px, min(74px, 27cqw, 45cqh)); }
+.w-media.media-btn-xlarge [data-media=prev], .w-media.media-btn-xlarge [data-media=next] { width: max(44px, min(78px, 27cqw, 42cqh)); height: max(44px, min(78px, 27cqw, 42cqh)); }
+.w-media.media-btn-xlarge [data-media=playpause] { width: max(50px, min(98px, 34cqw, 54cqh)); height: max(50px, min(98px, 34cqw, 54cqh)); }
+.w-media [data-media]:disabled { opacity: .35; }
+.w-media.media-btn-large [data-media] svg, .w-media.media-btn-xlarge [data-media] svg { width: 54%; height: 54%; }
+.w-media.media-btn-large .m-skip { font-size: max(11px, min(14px, 4cqw)); padding: 7px max(4px, min(12px, 3cqw)); }
+.w-media.media-btn-xlarge .m-skip { font-size: max(11px, min(17px, 4.6cqw)); padding: 9px max(4px, min(14px, 3cqw)); }
 
 /* Preserve physical transport order and isolate measurements from surrounding RTL labels. */
 [dir="rtl"] .m-controls,
@@ -868,6 +891,7 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .g-dial .fg, .q-dial .fg { fill: none; stroke: var(--qc, var(--q)); stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset .8s ease; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--qc, var(--q)) 50%, transparent)); }
 .g-val { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; font-size: min(15cqh, 22cqw); font-weight: 500; letter-spacing: -0.02em; white-space: nowrap; }
 .g-val small { font-size: .5em; color: var(--muted); margin-left: 1px; }
+.g-val.g-long { font-size: min(11cqh, 16cqw); } /* "1450 RPM" stays inside the ring */
 .g-label { font-size: clamp(9px, 6cqh, 13px); letter-spacing: .12em; font-weight: 700; color: var(--q, var(--text)); white-space: nowrap; }
 .g-sub { font-size: clamp(9px, 5.4cqh, 12px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-align: center; }
 @container (max-height: 120px) { .w-gauge .g-sub { display: none; } .w-gauge .g-dial { height: 72cqh; } }
@@ -1065,6 +1089,23 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 /* the List layout (#1147): one session per row across the widget, the title on up to two lines, then an ellipsis */
 .s-list.s-rows { grid-template-columns: 1fr; }
 .s-list.s-rows .sess .nm { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+/* the Summary layout (#1580): three counts, and under them the sessions that need the user; a low card keeps the counts */
+.sess-summary .w-sum { visibility: hidden; }
+.s-counts { display: flex; gap: 8px; margin-bottom: 8px; flex: 0 0 auto; }
+.s-count { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border-radius: 10px; background: rgba(255, 255, 255, .035); }
+.s-count b { font-size: clamp(20px, 11cqh, 40px); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.s-count span { max-width: 100%; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-count.busy b { color: var(--warn, #f59e0b); }
+.s-count.completed b { color: var(--ok); }
+.s-count.waiting b { color: var(--err); }
+.s-count.zero b { color: var(--dim); }
+@container (max-height: 170px) {
+  .sess-summary .s-list, .sess-summary .w-head, .sess-summary .wb-history, .sess-summary .wb-today, .sess-summary .wb-editions { display: none; }
+  .sess-summary .s-counts { flex: 1 1 auto; margin: 0; align-items: stretch; }
+  .s-count { justify-content: center; }
+  .s-count span { white-space: normal; text-align: center; line-height: 1.15; overflow-wrap: anywhere; max-height: 2.3em; }
+  .s-count b { font-size: clamp(20px, 30cqh, 48px); }
+}
 .sess { display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 10px; background: rgba(255, 255, 255, .035); border: 1px solid transparent; min-width: 0; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .sess:focus-visible { outline: 2px solid var(--accent); }
 .sess.pb-focus-visible { outline: 2px solid var(--accent); }
@@ -1634,6 +1675,18 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .cl-i { display: flex; align-items: center; gap: 9px; text-align: start; padding: 5px 8px; border-radius: 9px; background: rgba(255, 255, 255, .035); font-size: 13px; }
 .cl-box { width: 18px; height: 18px; flex: 0 0 18px; border-radius: 5px; border: 1.5px solid var(--dim); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #06080b; }
 .cl-i.done .cl-box { background: #22c55e; border-color: #22c55e; }
+.streaks .cl-i { position: relative; }
+.streaks .cl-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.streaks .cl-i.done .cl-t { text-decoration: none; }
+.cl-days { display: none; flex: none; }
+.cl-days i { width: 9px; height: 9px; margin-inline-start: 3px; border-radius: 3px; border: 1.5px solid var(--dim); }
+.cl-days i.on { background: #22c55e; border-color: #22c55e; }
+.cl-run { flex: none; min-width: 1.6em; text-align: end; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cl-i.done .cl-run { color: #22c55e; }
+/* green turns mid-grey on e-ink: the days and the number are drawn in the text colour there */
+body.e-ink .cl-days i.on { background: var(--text); border-color: var(--text); }
+body.e-ink .cl-i.done .cl-run { color: var(--text); }
+@container (min-width: 330px) { .cl-days { display: flex; } }
 .cl-i.done .cl-t { color: var(--muted); text-decoration: line-through; }
 
 /* ---------- battery, quota ring (dial widgets) ---------- */
@@ -1650,6 +1703,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .w.cam { padding: 0; overflow: hidden; background: #000; }
 .cam-img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; visibility: hidden; }
 .cam-img.on { visibility: visible; }
+.cam-frame { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border: 4px solid var(--warn); border-radius: inherit; pointer-events: none; }
 /* Tap to enlarge (#1628): one camera over the whole page, under the night screen and the permission prompt */
 .w.cam.cam-tap { cursor: zoom-in; }
 .cam-big { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 22; background: #000; cursor: zoom-out; overflow: hidden; }
@@ -2681,6 +2735,12 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .ha-err { grid-column: 1 / -1; font-size: 12px; color: #f59e0b; }
 .w-apps { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; }
 .w-apps .w-title { color: #a78bfa; }
+.w-apps .w-title { display: flex; align-items: center; gap: 8px; }
+.ap-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-favs { flex: none; }
+.ap-favs[hidden], .ap-star[hidden] { display: none; }
+.ap-star { position: absolute; top: 2px; right: 6px; color: var(--muted); font-size: 20px; line-height: 1; }
+.ap-star.on { color: #f0b232; }
 .ap-count { color: var(--muted); font-weight: 600; }
 .ap-search { width: 100%; box-sizing: border-box; padding: 7px 11px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .08);
   background: rgba(255, 255, 255, .05); color: inherit; font: inherit; font-size: 14px; outline: none; }
@@ -2909,6 +2969,8 @@ button.tb-row { cursor: pointer; }
 .tl-pick.on { border-color: var(--accent); }
 .tl-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .tl-box { width: 16px; height: 16px; flex: 0 0 16px; border-radius: 4px; border: 1.5px solid var(--dim); display: grid; place-items: center; font-size: 11px; font-weight: 700; line-height: 1; color: #06080b; }
+button.tl-task { font-family: inherit; color: inherit; border: 0; min-height: 38px; cursor: pointer; }
+.tl-task.busy { opacity: .5; }
 .tl-task.done .tl-box { background: #22c55e; border-color: #22c55e; }
 .tl-task.done .tl-text { color: var(--muted); text-decoration: line-through; }
 .tl-note { flex: none; font-size: 11px; color: var(--muted); padding: 0 8px 4px; }
@@ -2927,6 +2989,11 @@ body[data-theme="white"] .tl-task, body[data-theme="white"] .tl-pick { backgroun
 .ml-new > .ml-count { color: var(--accent); font-weight: 700; }
 .ml-err > .ml-count { color: var(--err); font-size: 11px; font-weight: 600; }
 .ml-folder { padding-inline-start: 12px; font-size: 12px; }
+/* the latest unread messages (#981): sender, subject, how long ago */
+.ml-msg { padding-inline-start: 12px; font-size: 12px; }
+.ml-from { flex: none; max-width: 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ml-subj { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.ml-when { flex: none; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .w-mail.ml-has-new .w-sub { color: var(--accent); font-weight: 600; }
 body[data-theme="white"] .ml-new > .ml-count:not(._),
 body[data-theme="white"] .w-mail.ml-has-new .w-sub { color: #0f766e; }
@@ -2934,7 +3001,7 @@ body[data-theme="white"] .w-mail.ml-has-new .w-sub { color: #0f766e; }
   body[data-theme="white"] .ml-new > .ml-count:not(._),
 body[data-theme="white"] .w-mail.ml-has-new .w-sub { color: color-mix(in srgb, var(--accent) 55%, #000); }
 }
-@container (max-height: 90px) { .w-mail .ml-folder { display: none; } .w-mail .ml-list { gap: 2px; } }
+@container (max-height: 90px) { .w-mail .ml-folder, .w-mail .ml-msg { display: none; } .w-mail .ml-list { gap: 2px; } }
 /* Website status: one row per site, a coloured dot, the name and the code or the response time */
 .w-websites { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .ws-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -3423,7 +3490,16 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 .q-grid { position: relative; }
 
 /* ---------- GPU details ---------- */
-.w-gpu { container-name: gpu; padding: 9px 12px 10px; display: flex; flex-direction: column; }
+.cd-facts { margin-inline-start: auto; padding-inline-start: 6px; font-size: 12px; color: #fdba74; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* one bar per core; they take the room the meters leave and go first in a low card */
+.cd-cores { display: flex; align-items: stretch; flex: 1 1 24px; min-height: 0; max-height: 45%; margin-top: 6px; }
+.cd-cores[hidden] { display: none; }
+.cd-cores > i { flex: 1 1 0; min-width: 1px; max-width: 26px; margin-inline-end: 2px; border-radius: 2px; background: rgba(255, 255, 255, .06); display: flex; align-items: flex-end; overflow: hidden; }
+.cd-cores.dense > i { min-width: 0; margin-inline-end: 0; border-radius: 0; }
+.cd-cores > i > b { width: 100%; border-radius: 2px; background: var(--c); }
+.w-cpu.cd-bars .gd-rows { flex: 1 1 60px; }
+@container gpu (max-height: 150px) { .cd-bars .gd-rows { display: none; } }
+.w-gpu, .w-cpu { container-name: gpu; padding: 9px 12px 10px; display: flex; flex-direction: column; }
 .gd-big { display: flex; align-items: baseline; gap: 3px; margin-top: 1px; min-width: 0; }
 .gd-big b { font-size: clamp(18px, 15cqh, 34px); font-weight: 500; letter-spacing: -0.02em; }
 .gd-big small { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
@@ -3448,7 +3524,7 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 .gd-rows .m-row { line-height: 1.25; gap: 4px; white-space: nowrap; }
 .gd-rows .m-row span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .gd-chips { margin: 8px 0 0; justify-content: flex-start; max-height: 48px; }
-@container (max-height: 190px) { .w-gpu .gd-chips { display: none; } }
+@container (max-height: 190px) { .w-gpu .gd-chips, .w-cpu .gd-chips { display: none; } }
 @container (max-height: 228px) { .gd-rows:has(.meter:nth-child(4)) + .gd-chips { display: none; } }
 @container gpu (max-height: 120px) { .gd-rows .meter:nth-child(n+2) { display: none; } }
 /* Fit whole meters in the space left after the header and chips, including the track and gaps. */
@@ -3924,6 +4000,13 @@ body[data-theme="white"] .w-lyrics.staged { background: #0e0d12; border-color: t
 .gm-today { font-size: clamp(28px, 10cqh, 44px); font-weight: 800; line-height: 1; }
 .gm-note { margin: auto; max-width: 340px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .gm-note code { color: var(--text); }
+.gm-rtss-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.gm-rtss-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.gm-rtss-btn:disabled { opacity: .45; cursor: default; }
+.gm-rtss-measuring { color: #4ade80; }
+.gm-rtss-paused { color: #fbbf24; }
+.gm-rtss-note { margin: 8px auto; }
+.gm-rtss-sys { display: contents; }
 @container (max-height: 150px) { .w-games .gm-chart, .w-games .gm-sys, .w-games .gm-totals { display: none; } }
 @container (max-width: 740px) {
   .w-games .gm-tabs { display: flex; }
@@ -3934,6 +4017,27 @@ body[data-theme="white"] .w-lyrics.staged { background: #0e0d12; border-color: t
   .w-games .gm-root[data-tab="totals"] .gm-totals { display: flex; flex: 1; }
   .w-games .gm-root[data-tab="pc"] .gm-sys { display: flex; flex: 1; }
   .w-games .gm-cover { width: 132px; }
+  /* RTSS compact landscape/narrow phone layout: keep desktop (> 740px) and collector mode untouched */
+  .w-games .gm-root.gm-rtss { gap: 4px; }
+  .w-games .gm-root.gm-rtss .gm-tabs { gap: 4px; }
+  .w-games .gm-root.gm-rtss .gm-tab { padding: 2px 9px; font-size: 11px; line-height: 1.3; }
+  .w-games .gm-rtss-body { gap: 6px; overflow-y: hidden; }
+  .w-games .gm-root[data-tab="session"] .gm-rtss-body .gm-fpscol { flex: 1; min-height: 0; gap: 4px; }
+  .w-games .gm-rtss-body .gm-rtss-head { gap: 4px 6px; flex-wrap: wrap; align-items: center; }
+  .w-games .gm-rtss-body .gm-tags { gap: 3px; }
+  .w-games .gm-rtss-body .gm-tag { font-size: 10px; padding: 1px 5px; }
+  .w-games .gm-rtss-body .gm-rtss-actions { gap: 4px; }
+  .w-games .gm-rtss-body .gm-rtss-btn { padding: 2px 8px; font-size: 11px; line-height: 1.3; }
+  .w-games .gm-rtss-body .gm-fpsbox { gap: 5px; }
+  .w-games .gm-rtss-body .gm-fps { font-size: clamp(32px, 14cqh, 58px); line-height: .95; }
+  .w-games .gm-rtss-body .gm-fps-unit { font-size: 12px; }
+  .w-games .gm-rtss-body .gm-ft { font-size: 11px; }
+  .w-games .gm-rtss-body .gm-kpis { gap: 5px; }
+  .w-games .gm-rtss-body .gm-kpi { padding: 3px 4px; border-radius: 6px; }
+  .w-games .gm-rtss-body .gm-kpi-value { font-size: clamp(13px, 5cqh, 19px); }
+  .w-games .gm-rtss-body .gm-kpi-label { font-size: 8.5px; }
+  .w-games .gm-rtss-body .gm-chart { flex: 1 1 auto; min-height: 68px; gap: 1px; }
+  .w-games .gm-rtss-body .gm-canvas { min-height: 52px; }
 }
 
 /* llama-swap widget: the local LLM router's loaded models, the requests in flight, and usage */

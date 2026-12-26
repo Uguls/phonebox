@@ -70,7 +70,7 @@
       deviceSerial: null, adbPath: null,
       weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
       night: { enabled: false, start: '00:30', end: '07:30', brightness: 0.02 },
-      display: { appearance: null, showSeconds: true, computerTimeZone: false, newYearShow: true, hour12: false, idleReturnSec: 0, vibrate: true, confirmHighRiskSecondTap: true, otherPcsAsking: false, volumeKeys: true, orientation: 'landscape', theme: 'default', eInk: false, accent: '#2dd4bf',
+      display: { appearance: null, showSeconds: true, computerTimeZone: false, newYearShow: true, hour12: false, idleReturnSec: 0, vibrate: true, confirmHighRiskSecondTap: true, otherPcsAsking: false, volumeKeys: true, orientation: 'landscape', theme: 'default', eInk: false, eInkContrast: false, accent: '#2dd4bf',
         pixelShift: false, idleDimMin: 0,
         artTint: true, autoBrightness: false, nightWhenDark: false, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, pin: false, homeScreen: false, keepAwake: true, openOnConnect: true, followComputerLock: false,
         homePage: null, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30 },
@@ -202,7 +202,7 @@
       // translations: like TranslationOverrides.ForPhone, the text of each correction alone (the panel checks it again)
       translations: Object.fromEntries(Object.entries(c.translations || {}).map(([lang, map]) => [lang,
         Object.fromEntries(Object.entries(map || {}).map(([key, o]) => [key, typeof o === 'string' ? o : o?.text]).filter(([, text]) => typeof text === 'string'))])),
-      weather: c.weather, codexBar: c.codexBar, night: c.night, display: c.display && { ...c.display, fontStyle: ['rounded', 'serif', 'mono'].includes(c.display.fontStyle) ? c.display.fontStyle : 'system' },
+      weather: c.weather, lyrics: { files: !!c.lyrics?.folder }, codexBar: c.codexBar, night: c.night, display: c.display && { ...c.display, fontStyle: ['rounded', 'serif', 'mono'].includes(c.display.fontStyle) ? c.display.fontStyle : 'system' },
       // homePage: the agent sends a device's own home page (Settings › Phones); the demo has no devices, so a config
       // that sets it stands in for one (see device-panel.spec.js)
       homePage: c.homePage ?? null,
@@ -337,6 +337,12 @@
   };
 
   // ---- made-up computer
+  const demoSensors = () => [
+    { id: '/lpc/nct6798d/0/fan/1', name: 'CPU Fan', hardware: 'Nuvoton NCT6798D', value: Math.round(wave(33, 780, 1240, 0, 15)), unit: 'RPM' },
+    { id: '/lpc/nct6798d/0/temperature/2', name: 'Motherboard', hardware: 'Nuvoton NCT6798D', value: Math.round(wave(80, 36, 41) * 10) / 10, unit: '°C' },
+    { id: '/lpc/nct6798d/0/voltage/1', name: '+12V', hardware: 'Nuvoton NCT6798D', value: Math.round(wave(20, 12.02, 12.12) * 1000) / 1000, unit: 'V' },
+    { id: '/nvme/0/temperature/0', name: 'Temperature', hardware: 'Demo SSD 1TB', value: Math.round(wave(70, 42, 49)), unit: '°C' },
+  ];
   const audio = { volume: 42, muted: false, canControl: true };
   const TRACKS = [['Midnight Circuit', 'Neon Harbor', 'Low Tide Lights', 214000], ['Paper Lanterns', 'Neon Harbor', 'Low Tide Lights', 187000], ['Slow Orbit', 'Hollow Pines', 'Northern Rooms', 243000]];
   const player = { track: 0, playing: true, posMs: 61000, at: now() };
@@ -349,19 +355,47 @@
     else return false;
     return true;
   }
+  const demoRtss = { state: 'idle', fps: 120, measuredSec: 0, samples: [], hist: Array.from({ length: 20 }, (_, i) => Math.round(112 + Math.sin(i / 2) * 14)) };
+  function demoRtssStats() {
+    const arr = demoRtss.samples.slice().sort((a, b) => a - b);
+    if (!arr.length) return { avg: null, low1: null, low01: null, max: null };
+    const avg = Math.round((arr.reduce((s, v) => s + v, 0) / arr.length) * 10) / 10;
+    const max = Math.round(arr[arr.length - 1] * 10) / 10;
+    const n1 = Math.max(1, Math.ceil(arr.length * 0.01));
+    const n01 = Math.max(1, Math.ceil(arr.length * 0.001));
+    const low1 = Math.round((arr.slice(0, n1).reduce((s, v) => s + v, 0) / n1) * 10) / 10;
+    const low01 = Math.round((arr.slice(0, n01).reduce((s, v) => s + v, 0) / n01) * 10) / 10;
+    return { avg, low1, low01, max };
+  }
+  function demoRtssSnapshot(tick) {
+    const fps = Math.round(wave(19, 98, 138, 1, 5));
+    demoRtss.fps = fps;
+    if (tick && demoRtss.state !== 'paused') {
+      demoRtss.hist.push(fps);
+      if (demoRtss.hist.length > 60) demoRtss.hist.shift();
+      if (demoRtss.state === 'measuring') { demoRtss.samples.push(fps); demoRtss.measuredSec += 1; }
+    }
+    const st = demoRtssStats();
+    return { status: 'ok', message: 'OK', state: demoRtss.state, fps, frameTimeMs: Math.round(10000 / Math.max(1, fps)) / 10, avg: st.avg, low1: st.low1, low01: st.low01, max: st.max, app: 'demo-game.exe', processId: 5678, samples: demoRtss.samples.length, measuredSec: demoRtss.measuredSec, hist: demoRtss.hist.slice(), updatedAt: now() };
+  }
   function state(since) {
     const [title, artist, album, dur] = TRACKS[player.track];
     const utcOffset = '__demoUtcOffset' in window ? window.__demoUtcOffset : -new Date(now()).getTimezoneOffset();
     return {
       update: window.__demoUpdate || null, ts: now() + (window.__demoClockSkew || 0), ...(utcOffset == null ? {} : { utcOffset, utcOffsetNext: window.__demoUtcOffsetNext || null }), host: 'DESK-PC', os: window.__demoOs || 'windows', ...('__demoGestures' in window ? { gestures: window.__demoGestures } : {}), ...('__demoTouchpadScroll' in window ? { touchpadScroll: window.__demoTouchpadScroll } : {}), phoneMic: window.__demoPhoneMic || null, cfgVersion: cfgVersion(), pushVersion, ...(window.__demoNoAgentVersion ? {} : { agentVersion: '__demoAgentVersion' in window ? window.__demoAgentVersion : VERSION }), evSeq: seq, rules: ['music'], rulesPaused: rulesPaused > now() ? rulesPaused : null,
       events: since == null ? [] : events.filter((e) => e.seq > since),
+      rtss: window.__demoRtss || demoRtssSnapshot(true),
       pc: {
         cpu: Math.max(1, wave(37, 8, 46, 0, 6)), cpuName: 'AMD Ryzen 9 7950X 16-Core Processor', cpuTemp: wave(60, 52, 68), cpuPower: wave(41, 38, 96, 2, 4),
-        cpuCores: Array.from({ length: 16 }, (_, i) => ({ number: i + 1, clockMhz: wave(30, 3200, 5400, i, 40) })),
+        cpuCores: Array.from({ length: 16 }, (_, i) => ({ number: i + 1, clockMhz: wave(30, 3200, 5400, i, 40), load: Math.max(0, wave(23, 2, 88, i, 12)) })),
         ramUsedGb: wave(120, 21, 24), ramTotalGb: 64, swapUsedGb: wave(90, 1.2, 2.4), swapTotalGb: 8, netDownBps: Math.max(0, wave(23, 0.2e6, 9e6, 0, 1e6)), netUpBps: Math.max(0, wave(17, 40e3, 600e3, 1, 50e3)),
         uptimeSec: 3 * 86400 + 5 * 3600 + Math.floor((now() - START) / 1000), seq: Math.floor(now() / 1000),
         battery: { percent: 72, status: 'battery', secondsRemaining: 8100 },
-        disks: [{ name: 'C:', usedGb: 612, totalGb: 1000, isSystem: true }, { name: 'D:', usedGb: 1450, totalGb: 2000 }, { name: 'E:', usedGb: 310, totalGb: 4000 }],
+        // the agent sends only the sensors that widgets name (#1345); the demo has these few
+        sensors: demoSensors(),
+        // made-up read and write speeds (#1630): the agent sends them while a panel shows them, not on macOS
+        disks: [{ name: 'C:', usedGb: 612, totalGb: 1000, isSystem: true, readBps: Math.max(0, wave(19, 2e6, 80e6, 0, 4e6)), writeBps: Math.max(0, wave(29, 1e6, 30e6, 1, 2e6)), tempC: Math.round(wave(53, 38, 46, 0, 0.6) * 10) / 10 },
+          { name: 'D:', usedGb: 1450, totalGb: 2000, readBps: Math.max(0, wave(41, 0, 12e6, 2, 1e6)), writeBps: Math.max(0, wave(37, 0, 6e6, 3, 1e6)), tempC: Math.round(wave(61, 33, 36, 2, 0.4) * 10) / 10 }, { name: 'E:', usedGb: 310, totalGb: 4000 }],
         ...(() => {
           const gpus = [
             { name: 'NVIDIA GeForce RTX 4080', util: Math.max(0, wave(29, 4, 38, 2, 4)), temp: wave(50, 46, 61), power: wave(29, 38, 140, 2),
@@ -737,7 +771,13 @@
     // ControlDeck.MarkHidden
     const hidden = Array.isArray(controls.hiddenOutputs) ? controls.hiddenOutputs : [];
     const shownAudio = { ...deckAudio, devices: deckAudio.devices.map(d => (d.direction === 'output' && hidden.includes(d.id) ? { ...d, hidden: true } : d)) };
-    return { ...deck, platform, audio: shownAudio, canRouteApplications, allowListening: !!controls.allowListening, allowPower: !!controls.allowPower,
+    // Settings › Now playing (#1826): a player that doesn't count is marked, so a remote with no player chosen passes it by
+    const apps = c.mediaApps?.mode === 'only' || c.mediaApps?.mode === 'except' ? (c.mediaApps.apps || []).map((a) => String(a).toLowerCase()) : [];
+    // by the deck's id and name, and by the key the demo's /api/media/apps offers for the same player
+    const offered = { spotify: 'spotify.exe', browser: 'chrome' };
+    const counts = (p) => !apps.length || (c.mediaApps.mode === 'only') === [p.id, p.name, offered[p.id]].some((n) => n && apps.includes(n.toLowerCase()));
+    const shownMedia = deck.media.map((p) => ({ ...p, counts: counts(p) }));
+    return { ...deck, media: shownMedia, platform, audio: shownAudio, canRouteApplications, allowListening: !!controls.allowListening, allowPower: !!controls.allowPower,
       // ControlDeck.Describe / DescribeShortcut: ids, labels and kinds only
       actions: (controls.actions || []).filter((a) => a.enabled !== false).map((a) => ({ id: a.id, name: a.label, kind: a.kind, state: actionState[a.id] ?? (/^(app|project|shortcut|focus)$/.test(a.kind) ? (c.shortcuts.some((x) => x.id === a.target) ? 'Ready' : 'Shortcut is missing') : null),
         available: !/^(app|project|shortcut|focus)$/.test(a.kind) || c.shortcuts.some((x) => x.id === a.target) })),
@@ -851,7 +891,7 @@
   // Plex: queue item ids are digit strings, and a track carries no cover
   const plexId = (i) => String(9000 + i);
   const plexTrack = (i) => ({ id: plexId(i), name: TRACKS[i][0], artist: TRACKS[i][1] });
-  const deckPlex = () => ({ connected: true, current: plexTrack(player.track), playing: player.playing,
+  const deckPlex = () => ({ connected: true, current: plexTrack(player.track), playing: player.playing, disallows: [],
     queue: TRACKS.map((_, i) => i).filter((i) => i !== player.track).map(plexTrack) });
   async function controlCommand(kind, q) {
     const id = q.get('id'), op = q.get('op'), value = q.has('value') ? +q.get('value') : null;
@@ -1000,7 +1040,8 @@
         const i = TRACKS.findIndex((_, n) => plexId(n) === q.get('id'));
         if (i < 0 || i === player.track) return json({ ok: false, error: 'That queue item is no longer available' });
         Object.assign(player, { track: i, posMs: 0, at: now(), playing: true });
-      } else if (action !== 'playlist') return json({ ok: false, error: 'Unknown Plex control' });
+      } else if (['play', 'pause', 'next', 'prev'].includes(action)) mediaAction(action);
+      else if (action !== 'playlist') return json({ ok: false, error: 'Unknown Plex control' });
       return json({ ok: true });
     }
     if (path === '/api/controls/spotify/state') return json(deckSpotify());
@@ -1141,6 +1182,20 @@
       store.set('pb-demo-version', cfgVersion() + 1);
       return json({ version: cfgVersion() });
     }
+    if (path.startsWith('/api/widget/') && path.endsWith('/app-favorite') && method === 'POST') {
+      const parts = path.split('/');
+      const c = await config();
+      const w = (c.pages || []).find((p) => p.id === decodeURIComponent(parts[3]))?.widgets?.find((x) => x.id === decodeURIComponent(parts[4]));
+      const app = DEMO_APPS.find((a) => a.id === q.get('id'));
+      if (!w || w.type !== 'apps' || !app) return json({ error: 'option not allowed' }, 400);
+      if (+q.get('version') !== cfgVersion()) return json({ error: 'changed' }, 409); // over newer settings, as in the agent
+      const names = String(w.options?.pinned || '').split(',').map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== app.name.toLowerCase());
+      const pinned = (q.get('on') === 'false' ? names : [...names, app.name]).join(', ');
+      w.options = { ...(w.options || {}), pinned };
+      store.set('pb-demo-config', c);
+      store.set('pb-demo-version', cfgVersion() + 1);
+      return json({ version: cfgVersion(), pinned });
+    }
     if ((path === '/api/volume' || path === '/api/media/volume') && method === 'POST') {
       // the agent answers with the new volume state (AudioSnapshot); the demo player has no mixer session of its own,
       // so Now Playing's volume row falls back to the computer's volume, as on a PC whose player has none
@@ -1152,6 +1207,8 @@
       return json({ ...audio });
     }
     // a Now playing or Synced lyrics widget on screen asks for a fresh reading (the agent's GET /api/media, #523)
+    // Settings › Now playing offers the apps playing now (#1826): made-up ones here
+    if (path === '/api/media/apps' && method === 'GET') return json({ apps: [{ key: 'Spotify.exe', name: 'Spotify' }, { key: 'chrome', name: 'Chrome' }] });
     if (path === '/api/media' && method === 'GET') return json({ media: state(null).media });
     if (path.startsWith('/api/media/') && method === 'POST') return json({}, mediaAction(path.slice(11), q.has('ms') ? +q.get('ms') : null) ? 200 : 400);
     if (path === '/api/procs/kill' && method === 'POST') {
@@ -1333,6 +1390,11 @@
         return { repo, stars, today: fresh ? null : 3 + h % 60, week: fresh ? null : 20 + h % 400, weekDays: fresh ? null : 7, error: null, updated: now() - 120000 };
       }) });
     }
+    // Settings › Cameras › a camera's row: made-up ONVIF cameras and streams (the demo asks nothing)
+    if (path === '/api/onvif/search' && method === 'POST') return json({ cameras: [{ address: '192.168.1.20:8000', name: 'Front door' }, { address: 'https://192.168.1.21', name: 'Garage' }] });
+    if (path === '/api/onvif/streams' && method === 'POST') return json({ streams: [
+      { name: 'Main (H264 1920x1080)', url: 'rtsp://demo:demo@192.168.1.20:554/stream1' },
+      { name: 'Sub (H264 640x360)', url: 'rtsp://demo:demo@192.168.1.20:554/stream2' }], error: null });
     // Settings › Klipper printers › Test: Moonraker's answer as a printer that is ready would give it (the demo asks nothing)
     if (path === '/api/klipper/test' && method === 'POST') return json({ ok: true, errorKind: null, klippyState: 'ready', version: 'v0.9.3' });
     // Klipper printers: the agent's last read of each printer in Settings › General › Klipper printers, made up (never an
@@ -1356,6 +1418,11 @@
     }
     // Jellyfin: the agent's answer from a made-up server with two users. As in the agent, only the sections a widget on an
     // enabled page shows are filled, a user is needed for the two lists, and a poster is served only for an id handed out
+    // Kodi in Now playing: the demo has none, so only the test button answers (any local-looking name does)
+    if (path === '/api/kodi/test' && method === 'POST') {
+      const sent = parse(body) || {};
+      return json(/^[\w.-]+$/.test(String(sent.host || '').trim()) ? { ok: true, errorKind: null } : { ok: false, errorKind: 'config' });
+    }
     if (path === '/api/jellyfin/test' && method === 'POST') {
       const sent = parse(body) || {}, stored = (await config()).jellyfin || {};
       if (!jfServer(sent.url)) return json({ ok: false, errorKind: 'config', users: [] });
@@ -1427,14 +1494,26 @@
       ] } });
     }
     // Task board with GitHub as its source: made-up task lists. pb-demo-tasks replaces them (the UI tests)
-    if (path === '/api/task-lists') {
+    if (path === '/api/task-lists' || (path === '/api/task-lists/tick' && method === 'POST')) {
       const list = (id, number, title, done, ...open) => ({ id, number, title, done: done.length, total: done.length + open.length,
-        tasks: [...done.map((text) => ({ text, done: true })), ...open.map((text) => ({ text, done: false }))] });
-      return json(store.get('pb-demo-tasks', null) || { state: 'ok', unreadable: 0, updated: now() - 60000, lists: [
+        tasks: [...done.map((text) => ({ text, done: true })), ...open.map((text) => ({ text, done: false }))].map((x, i) => ({ id: id + i, ...x })) });
+      const board = store.get('pb-demo-tasks', null) || { state: 'ok', unreadable: 0, updated: now() - 60000, lists: [
         list('a1', 42, 'New sign-in page', ['Draw the new form', 'Check the password rules'], 'Write the error messages', 'Test on a small screen', 'Update the guide'),
         list('b2', 40, 'Release 2.0', ['Freeze the features'], 'Write the release notes', 'Try the installer'),
         list('c3', 31, 'Faster start-up', ['Measure it'], 'Load the pictures later'),
-      ] });
+      ] };
+      // as the agent answers: the open tasks first, each part in the issue's order
+      const sorted = () => ({ ...board, lists: board.lists.map((l) => ({ ...l, tasks: [...l.tasks].sort((a, b) => a.done - b.done) })) });
+      if (path === '/api/task-lists') return json(sorted());
+      // pb-demo-tick: the problem the UI tests want instead of a tick
+      const result = store.get('pb-demo-tick', 'ok');
+      const its = board.lists.find((l) => l.id === q.get('list')), task = its?.tasks.find((x) => x.id === q.get('task'));
+      if (result === 'ok' && task) {
+        task.done = q.get('done') === 'true';
+        its.done = its.tasks.filter((x) => x.done).length;
+        store.set('pb-demo-tasks', board);
+      }
+      return json({ result, board: sorted() });
     }
     // Gitea: made-up pull requests (two waiting for a review, two of the user's own with a CI state)
     if (path === '/api/gitea') {
@@ -1454,6 +1533,12 @@
     if (path === '/api/mail') {
       const c = (await config()).mail || { enabled: true, accounts: [{ name: 'Work', folders: 'INBOX, Clients' }, { name: 'Home' }] };
       const made = [[3, 1], [0], [12]];
+      // the latest unread senders and subjects only for the widget asking, with its option on (as the agent checks it)
+      const asking = panelWidget(await config(), `${q.get('page')}/${q.get('widget')}`, 'mail');
+      const showN = asking?.options?.latest === true ? Math.min(10, Math.max(1, Math.round(Number(asking.options.latestCount) || 3))) : 0;
+      const listed = String(asking?.options?.accounts || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+      const madeMail = [['Ana Lima', 'Invoice 42 for December'], ['GitHub', '[phonebox] New issue: lyrics in Japanese'], ['Ravi Patel', 'Lunch on Friday?'],
+        ['Bank', 'Your statement is ready'], ['Mina', 'Photos from the trip']];
       return json({ enabled: c.enabled === true, accounts: (c.accounts || []).slice(0, 4).map((a, i) => {
         const name = String(a.name || '').trim() || 'Mail';
         if (c.enabled !== true) return { name, state: 'off', errorKind: null, unread: 0, folders: [], checked: null };
@@ -1461,7 +1546,10 @@
         // a folder called "Missing" is not found, as on a server that has no such folder: the others still count
         const folders = (names.length ? names : ['INBOX']).map((f, j) => ({ name: f, unread: made[i % 3][j] ?? 0 })).filter((f) => f.name !== 'Missing');
         const errorKind = names.includes('Missing') ? 'folder' : null;
-        return { name, state: folders.length || !errorKind ? 'ok' : 'error', errorKind, unread: folders.reduce((n, f) => n + f.unread, 0), folders, checked: now() - 30000 };
+        const unread = folders.reduce((n, f) => n + f.unread, 0);
+        const latest = showN && (!listed.length || listed.includes(name.toLowerCase()))
+          ? madeMail.slice(0, Math.min(showN, unread)).map(([sender, subject], j) => ({ sender, subject, folder: 'INBOX', date: now() - (j * 47 + 3) * 60_000 })) : undefined;
+        return { name, state: folders.length || !errorKind ? 'ok' : 'error', errorKind, unread, folders, checked: now() - 30000, ...(latest ? { latest } : {}) };
       }) });
     }
     if (path === '/api/websites') {
@@ -1634,14 +1722,18 @@
       }
       return DEMO_GAMES.some((g) => g[0] === q.get('id')) ? json({ ok: true }) : json({ error: 'That game is not installed', code: 'notinstalled' }, 400);
     }
+    if (path === '/api/lyrics/files' && method === 'POST') return json({ files: /^([A-Z]:\\|\/)./i.test(JSON.parse(body).folder) ? 128 : null });
     // timed lyrics for the first made-up song, plain ones for the second, none for the third (LRCLIB is not asked)
     if (path === '/api/lyrics') {
       // the asking widget's own lookup option, like the agent (PanelWidgets.Find): another widget's does not count
-      if (panelWidget(await config(), q.get('widget'), 'lyrics')?.options?.lookup !== true) return json({ status: 'off' });
+      const own = !!(await config()).lyrics?.folder; // the user's own .lrc files need no lookup (#669)
+      const source = own ? 'file' : (await config()).lyrics?.server ? 'server' : null;
+      const asking = panelWidget(await config(), q.get('widget'), 'lyrics');
+      if (!asking || (asking.options?.lookup !== true && !own)) return json({ status: 'off' });
       const [title, artist] = TRACKS[player.track];
       const stamp = (s) => `[${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00]`;
-      if (player.track === 0) return json({ status: 'ok', title, artist, synced: DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${l}`).join('\n'), plain: DEMO_LYRICS.map((x) => x[1]).join('\n'), instrumental: false });
-      if (player.track === 1) return json({ status: 'ok', title, artist, synced: null, plain: DEMO_LYRICS.slice(1, 7).map((x) => x[1]).join('\n'), instrumental: false });
+      if (player.track === 0) return json({ status: 'ok', title, artist, synced: DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${l}`).join('\n'), plain: DEMO_LYRICS.map((x) => x[1]).join('\n'), instrumental: false, source });
+      if (player.track === 1) return json({ status: 'ok', title, artist, synced: null, plain: DEMO_LYRICS.slice(1, 7).map((x) => x[1]).join('\n'), instrumental: false, source });
       return json({ status: 'notfound', title, artist });
     }
     if (path === '/api/steam/avatar') {
@@ -1739,6 +1831,7 @@
       { id: '3f9a1c0d7b2e', model: 'UMIDIGI BISON', lastSeen: now() - 2000, via: 'USB', webView: 'com.google.android.webview/134.0.6998.135', webviewProblem: null, name: null, pages: null, appVersion: VERSION },
       { id: 'c81e728d9d4c', model: 'samsung SM-X200', lastSeen: now() - 140000, via: 'Wi-Fi', webView: 'com.google.android.webview/134.0.6998.135', webviewProblem: null, name: null, pages: null, appVersion: VERSION },
     ]);
+    if (path === '/api/sensors') return json({ sensors: demoSensors() });
     if (path === '/api/network/adapters') return json([{ name: 'Ethernet', description: 'Intel(R) Ethernet Controller I225-V', auto: true },
       { name: 'Wi-Fi', description: 'Intel(R) Wi-Fi 6E AX211 160MHz', auto: true }, { name: 'WireGuard', description: 'WireGuard Tunnel', auto: false }]);
     // ClipboardHistory: the demo plays a widget whose "Remember" option is on, with a few copies
@@ -1788,6 +1881,7 @@
         78 - i * 0.7 + (i < 8 ? kick * 22 : 0) + 14 * Math.sin(s * (2.1 + i * 0.37) + i) + 6 * Math.sin(s * 9.7 + i * 1.3))))) : null;
       return json({ shown, active: shown, fps: 30, b });
     }
+    if (path === '/api/work/show' && method === 'POST') return json({ ok: true });
     if (path === '/api/feeds') { const c = await config(); return json({ items: DEMO_FEEDS(), updated: now(), errors: [], canOpen: feedsCanOpen(c) }); }
     if (path === '/api/feeds/open' && method === 'POST') {
       if (!feedsCanOpen(await config())) return json({ error: 'Opening articles is off: turn on "Open articles on the PC" in the News feeds widget\'s settings' }, 400);
@@ -1994,7 +2088,7 @@
     if (path === '/api/settings/file') return json(window.__demoSettingsFile || { ignored: [], kept: null });
     if (path === '/api/settings') {
       if (method === 'PUT') {
-        const old = (await config()).jellyfin || {}; // read first: nothing is waited for between the version check and the save
+        const { jellyfin: old = {}, kodi: oldKodi = {} } = await config(); // read first: nothing is waited for between the version check and the save
         // a save over settings that changed since this page loaded them is refused, as by the agent (X-Config-Version)
         const loaded = headers.get('X-Config-Version');
         if (loaded && +loaded !== cfgVersion()) return json({ error: 'The settings were changed in another tab or window after this one loaded them. Reload the page to see them; the changes made here were not saved.' }, 409);
@@ -2017,15 +2111,26 @@
           if (!j.apiKey) delete j.apiKey;
           delete j.apiKeySet;
         }
+        if (c.kodi) { // write-only too: kept for the same address, port and user name, and "" removes it
+          const k = c.kodi, port = (c) => (+c.port > 0 && +c.port <= 65535 ? Math.trunc(+c.port) : 8080), kept = port(k) === port(oldKodi) && ['host', 'user'].every((f) => String(k[f] || '').trim().toLowerCase() === String(oldKodi[f] || '').trim().toLowerCase());
+          k.password ??= kept ? oldKodi.password : null;
+          if (!k.password) delete k.password;
+          delete k.passwordSet;
+          k.port = port(k);
+        }
         store.set('pb-demo-config', c);
         store.set('pb-demo-version', cfgVersion() + 1);
         return json({ version: cfgVersion() });
       }
       const shown = JSON.parse(JSON.stringify(await config()));
       if (shown.jellyfin) { shown.jellyfin.apiKeySet = !!shown.jellyfin.apiKey; delete shown.jellyfin.apiKey; }
+      if (shown.kodi) { shown.kodi.passwordSet = !!shown.kodi.password; delete shown.kodi.password; }
       return json(shown, 200, { 'X-Config-Version': String(cfgVersion()), 'X-GitHub-Wanted': githubWanted(shown) ? '1' : '0' });
     }
-    if (path === '/api/info') return json({ version: VERSION, os: window.__demoOs || 'windows', sensors: { lhm: 'connected', source: 'lhm' }, configPath: 'browser storage (demo)', logPath: '—', adb: 'demo', connected: true, devices: ['DEMO0001'], appMissing: [], usbProblem: null, webviewProblem: null });
+    if (path === '/api/games/rtss/measure' && method === 'POST') { demoRtss.state = 'measuring'; return json(demoRtssSnapshot(false)); }
+    if (path === '/api/games/rtss/pause' && method === 'POST') { if (demoRtss.state === 'measuring') demoRtss.state = 'paused'; return json(demoRtssSnapshot(false)); }
+    if (path === '/api/games/rtss/new' && method === 'POST') { demoRtss.state = 'idle'; demoRtss.samples = []; demoRtss.hist = []; demoRtss.measuredSec = 0; return json(demoRtssSnapshot(false)); }
+    if (path === '/api/info') return json({ version: VERSION, os: window.__demoOs || 'windows', sensors: { lhm: 'connected', source: 'lhm' }, fps: { source: 'collector', rtss: { status: 'ok', message: 'OK', state: demoRtss.state, fps: demoRtss.fps, app: 'demo-game.exe' } }, configPath: 'browser storage (demo)', logPath: '—', adb: 'demo', connected: true, devices: ['DEMO0001'], appMissing: [], usbProblem: null, webviewProblem: null });
     // Pairing over Wi-Fi: a placeholder pattern instead of real QR codes (the demo has no agent to pair with)
     if (path === '/api/pair/start' && method === 'POST') {
       const box = (label) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/>${

@@ -158,10 +158,10 @@ device, and a device battery that is low is still the one named when both are lo
 |---|---|
 | **Time** | Clock (with status line and weather) · Analog clock (any time zone) · **Word clock** · World clocks · Calendar · **Next up** · Time progress (day / week / month / year) · Countdown · **Prayer times** (offline daily Islamic prayer times with live countdown) · Pomodoro · **Focus history** · Quick timer · Stopwatch · **Next alarm** (the phone's next alarm, the one in the status bar, with a countdown; tap to open it in the app that set it; phone app only) |
 | **Weather & sky** | Weather · Forecast (hourly / 7 days) · Sun & moon (daylight left, UV, moon phase) · **Moon** · Air quality (European AQI, PM2.5, PM10, O₃, NO₂) |
-| **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera / OBS) · OBS Studio (live, recording, scenes) · **Dictation** (speak on the phone, typed on the PC; the app asks for the microphone on first use. With **Show a text field and keys**, type with the phone's keyboard too, with Enter, Backspace, Esc, Tab, the arrows and Ctrl / Alt / Shift for the next key) · **App console** (Windows: keys and a dial for the app in front, set per app in Settings › General; use the focused app's process name from Task Manager's Details tab; packaged Store apps can all show up as `ApplicationFrameHost` and terminal tabs as `WindowsTerminal`, so a profile for those names covers all of them. Every combo is held for 40 ms, which a game polling the keyboard needs to see it; if a game still ignores the keys, turn on **Game mode: send hardware scan codes** there. A game running as administrator blocks input from a normal program (Windows UIPI), so PhoneBox has to run as administrator too for its keys to reach it) · **Numpad** (the 17 keys of a PC keypad for the app in front: spreadsheets, calculators, games with keypad bindings. Off until **Send keypad keys to the computer** is checked in the widget's settings; one tap is one press, nothing is held down or repeated. Alt codes (Alt held on the computer's keyboard, the digits tapped here) don't work: the held Alt key repeats between the taps, which ends the code. Windows, Linux with `xdotool` or `wtype` (ydotool has no keypad keys) and macOS, which has no Num Lock key) · **Steam library** (installed games with covers, most recently played first; starting a game only when the widget allows it) · **Computer time** (Windows: time per app today and over the last 7 days, off until you [turn it on](#computer-time)) · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile (**Show the model and more sensors**, off by default: a CPU or GPU tile names the model in its label and shows temperature and power below it, the GPU tile also the fan, memory and clock; a power with "≈" is an estimate from the load and the power limit, for a card that reports no power itself; the **Disk used** metric shows one drive's used share and used / total GB, the system drive unless **Drive** picks another) · Gauge · Chart (both with Disk too) · GPU details · Memory & disks · Top processes · Processes (**Group by app**, off by default: one row per app with its processes summed, by the outermost `.app` on macOS and the product name or program folder on Windows, Linux unchanged; ending stays per process from the sheet. Known limit: the WebView2 hosts (`msedgewebview2.exe`) that many apps use to show web pages all fold into one "Microsoft Edge WebView2" row instead of the app that started them) · Now playing · Radio · Volume · **Spectrum bars** (Windows, and Linux with Show sound levels on Linux (PipeWire): a live spectrum of what the PC is playing, like the classic LED bar visualizers) · Shortcut grid · Big button (optionally filled with the shortcut's uploaded picture) · **Command** (PowerShell / bash / zsh output, refreshed every N seconds) · **Trackpad** (control PC cursor, tap to click, hold to drag, scroll) |
+| **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera / OBS) · OBS Studio (live, recording, scenes) · **Dictation** (speak on the phone, typed on the PC; the app asks for the microphone on first use. With **Show a text field and keys**, type with the phone's keyboard too, with Enter, Backspace, Esc, Tab, the arrows and Ctrl / Alt / Shift for the next key) · **App console** (Windows: keys and a dial for the app in front, set per app in Settings › General; use the focused app's process name from Task Manager's Details tab; packaged Store apps can all show up as `ApplicationFrameHost` and terminal tabs as `WindowsTerminal`, so a profile for those names covers all of them. Every combo is held for 40 ms, which a game polling the keyboard needs to see it; if a game still ignores the keys, turn on **Game mode: send hardware scan codes** there. A game running as administrator blocks input from a normal program (Windows UIPI), so PhoneBox has to run as administrator too for its keys to reach it) · **Numpad** (the 17 keys of a PC keypad for the app in front: spreadsheets, calculators, games with keypad bindings. Off until **Send keypad keys to the computer** is checked in the widget's settings; one tap is one press, nothing is held down or repeated. Alt codes (Alt held on the computer's keyboard, the digits tapped here) don't work: the held Alt key repeats between the taps, which ends the code. Windows, Linux with `xdotool` or `wtype` (ydotool has no keypad keys) and macOS, which has no Num Lock key) · **Steam library** (installed games with covers, most recently played first; starting a game only when the widget allows it) · **Computer time** (Windows: time per app today and over the last 7 days, off until you [turn it on](#computer-time)) · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile (**Show the model and more sensors**, off by default: a CPU or GPU tile names the model in its label and shows temperature and power below it, the GPU tile also the fan, memory and clock; a power with "≈" is an estimate from the load and the power limit, for a card that reports no power itself; the **Disk used** metric shows one drive's used share and used / total GB, the system drive unless **Drive** picks another) · Gauge · Chart (both with Disk too; **Hide widget title**, off by default, hides the chart's header row — including ping/loss on a network chart and battery state on a computer battery chart) · **CPU details** · GPU details · Memory & disks · Top processes · Processes (**Group by app**, off by default: one row per app with its processes summed, by the outermost `.app` on macOS and the product name or program folder on Windows, Linux unchanged; ending stays per process from the sheet. Known limit: the WebView2 hosts (`msedgewebview2.exe`) that many apps use to show web pages all fold into one "Microsoft Edge WebView2" row instead of the app that started them) · Now playing · Radio · Volume · **Spectrum bars** (Windows, and Linux with Show sound levels on Linux (PipeWire): a live spectrum of what the PC is playing, like the classic LED bar visualizers) · Shortcut grid · Big button (optionally filled with the shortcut's uploaded picture) · **Command** (PowerShell / bash / zsh output, refreshed every N seconds) · **Trackpad** (control PC cursor, tap to click, hold to drag, scroll) |
 | **AI & code** | AI quotas · Quota ring · AI sessions (Claude Code, Codex, Cursor, OpenCode, Antigravity, Pi, Gentle Shell, zcode, MiniMax Code, Command Code, Hermes, Cline, Kiro; side by side, or with its **Layout** option set to List, one per row with room for the whole title) · GitHub (with optional review-inbox counters and a Layout choice: Lists / Counters / Counters+lists; the Needs me counter's unanswered-threads part covers the 8 most recently updated open PRs with up to 10 review threads each, while the changes-requested part is an exact global search) · **GitHub stars** (the star counts of public repositories you list, with the change since yesterday and over a week; see [below](#github-stars)) · **Gitea** (the pull requests of your own Gitea server: the ones waiting for your review, your own with their CI state, and the unread notifications; read-only; see [below](#gitea) and [GITEA.md](GITEA.md)) · **llama-swap** (a local LLM router's live state: loaded models, the requests in flight, today's tokens) |
 | **Personal** | **Agenda** (Google / Outlook / iCloud calendars, or on macOS the Calendar app's own) · Note (edit it from the phone) · Checklist (resets daily; ✎ in its header adds, renames and removes items from the phone, for every phone) · Counter · Breathe · Quote · Title · Phone battery (with the time left, or until it is full, worked out from the last hour) · **Apps (this device)** (the apps installed on the phone or tablet that runs the panel, with search, or only the ones named in **Apps to show**; tap one to open it, hold one for its App info; **Notification badges** adds a dot or the count of waiting notifications, once its switch on the phone is on; phone app only) · **Computers** (switch between paired computers) · **Photo frame** (a slideshow from a photo folder on the PC or an Immich album) |
-| **Web & data** | **Custom HTML** (your own widget, sandboxed, or a web page by its address on Android 7 or later) · **Home Assistant** (entities with their own name and icon, tap to switch) · **Home Assistant dashboard** (a dashboard as it is, see [HOME-ASSISTANT.md](HOME-ASSISTANT.md)) · **Pushed value** · **Notifications** (both fed by [webhooks](#webhooks)) · **MQTT** (the connection's state, the values of your subscriptions and, if you allow it, buttons, toggles and sliders for your actions; see [MQTT.md](MQTT.md#the-widget)) · **Bambu Lab printer** (the print's progress, the time left and when it will be done, the layer, the temperatures and the printer's camera of your Bambu Lab printers; see [below](#bambu-lab-printers) and [BAMBU.md](BAMBU.md)) · **Klipper printer** (Klipper printers with Moonraker, such as the Snapmaker U1: the progress, the time left and when it will be done, the layer, each tool head's filament and the temperatures; see [below](#klipper-printers) and [KLIPPER.md](KLIPPER.md)) · **OctoPrint printer** (printers run by OctoPrint, such as OctoPi: the progress, the time left and when it will be done, the file and the temperatures; see [below](#octoprint-printers) and [OCTOPRINT.md](OCTOPRINT.md)) · **NAS** (a TrueNAS or Unraid server, read-only: its uptime and whether its pools are healthy, each pool's space, its alerts, or its disks' temperatures; for TrueNAS also its CPU, memory and network and each pool's last scrub, for Unraid its array, parity check and Docker containers; see [below](#truenas-and-unraid) and [TRUENAS.md](TRUENAS.md)) · **Website status** (whether your websites are up, from a plain HTTP check the computer makes; it can hide itself while every site is up; see [below](#website-status) and [WEBSITES.md](WEBSITES.md)) · **Internet box** (your internet provider's box, read-only: the connection, the connected devices, the Ethernet ports, the Wi-Fi, its temperatures or its history; for now the Freebox of Free, France; see [below](#internet-box-freebox) and [FREEBOX.md](FREEBOX.md)) · **Jellyfin** (what is playing on your Jellyfin server, what you can continue watching and what was added last, with posters; see [below](#jellyfin) and [JELLYFIN.md](JELLYFIN.md)) · **Mail** (unread counts of your IMAP accounts, counts only; see [below](#mail) and [MAIL.md](MAIL.md)) · **Task board** (your Trello cards or [Microsoft To Do tasks](MICROSOFT-TODO.md) by due date, or the task lists of your GitHub issues, read-only; see [below](#task-board-trello), [TRELLO.md](TRELLO.md) and [GITHUB-TASKS.md](GITHUB-TASKS.md)) · **News feeds** (RSS and Atom feeds with categories, OPML/bulk import, and category filtering; with its "Open articles on the PC" option, a tap opens the article on the PC) · Hacker News · Exchange rates (ECB, with optional CBR rates for RUB, BCRA rates for ARS and Colombian TRM rates for COP) · Crypto prices · Image / webcam · **Camera** (a live picture from an IP camera over RTSP, pulled by ffmpeg on the PC) |
+| **Web & data** | **Custom HTML** (your own widget, sandboxed, or a web page by its address on Android 7 or later) · **Home Assistant** (entities with their own name and icon, tap to switch) · **Home Assistant dashboard** (a dashboard as it is, see [HOME-ASSISTANT.md](HOME-ASSISTANT.md)) · **Pushed value** · **Notifications** (both fed by [webhooks](#webhooks)) · **MQTT** (the connection's state, the values of your subscriptions and, if you allow it, buttons, toggles and sliders for your actions; see [MQTT.md](MQTT.md#the-widget)) · **Bambu Lab printer** (the print's progress, the time left and when it will be done, the layer, the temperatures and the printer's camera of your Bambu Lab printers; see [below](#bambu-lab-printers) and [BAMBU.md](BAMBU.md)) · **Klipper printer** (Klipper printers with Moonraker, such as the Snapmaker U1: the progress, the time left and when it will be done, the layer, each tool head's filament and the temperatures; see [below](#klipper-printers) and [KLIPPER.md](KLIPPER.md)) · **OctoPrint printer** (printers run by OctoPrint, such as OctoPi: the progress, the time left and when it will be done, the file and the temperatures; see [below](#octoprint-printers) and [OCTOPRINT.md](OCTOPRINT.md)) · **NAS** (a TrueNAS or Unraid server, read-only: its uptime and whether its pools are healthy, each pool's space, its alerts, or its disks' temperatures; for TrueNAS also its CPU, memory and network and each pool's last scrub, for Unraid its array, parity check and Docker containers; see [below](#truenas-and-unraid) and [TRUENAS.md](TRUENAS.md)) · **Website status** (whether your websites are up, from a plain HTTP check the computer makes; it can hide itself while every site is up; see [below](#website-status) and [WEBSITES.md](WEBSITES.md)) · **Internet box** (your internet provider's box, read-only: the connection, the connected devices, the Ethernet ports, the Wi-Fi, its temperatures or its history; for now the Freebox of Free, France; see [below](#internet-box-freebox) and [FREEBOX.md](FREEBOX.md)) · **Jellyfin** (what is playing on your Jellyfin server, what you can continue watching and what was added last, with posters; see [below](#jellyfin) and [JELLYFIN.md](JELLYFIN.md)) · **Mail** (unread counts of your IMAP accounts, counts only; see [below](#mail) and [MAIL.md](MAIL.md)) · **Task board** (your Trello cards or [Microsoft To Do tasks](MICROSOFT-TODO.md) by due date, or the task lists of your GitHub issues; read-only, but for GitHub tasks if you allow ticking them; see [below](#task-board-trello), [TRELLO.md](TRELLO.md) and [GITHUB-TASKS.md](GITHUB-TASKS.md)) · **News feeds** (RSS and Atom feeds with categories, OPML/bulk import, and category filtering; with its "Open articles on the PC" option, a tap opens the article on the PC) · Hacker News · Exchange rates (ECB, with optional CBR rates for RUB, BCRA rates for ARS and Colombian TRM rates for COP) · Crypto prices · Image / webcam · **Camera** (a live picture from an IP camera over RTSP, pulled by ffmpeg on the PC) |
 
 **Weather while travelling (Android).** On the phone, open **Wi-Fi connection**, turn on **Follow this phone for weather**
 and allow approximate location. While the panel is open and uses weather, it checks on resume and at each
@@ -184,6 +184,18 @@ position, so a browser video shows no timeline; on KDE Plasma, install the **Pla
 its time and length and seeks. A player that is playing stays shown, though, so a video already shown through Firefox's
 own player keeps showing no timeline; the add-on's player is picked when nothing playing was shown before.
 
+**Kodi in Now playing** (off by default): **Now playing** can also show what a Kodi on your local network plays: a song, a
+film, an episode or a TV channel with its picture, position and length. In Kodi, open **Settings › Services › Control**, turn
+on **Allow remote control via HTTP** and set a user name and a password. In PhoneBox, open **Settings › Now playing**, turn on
+**Show what Kodi plays too** and enter the address (such as `192.168.1.20`), the port (8080 unless you changed it) and the
+same user name and password; **Test** says whether Kodi answers.
+
+- What plays on this computer comes first, then what plays on Kodi, then what is only paused.
+- It is only shown: the widget's buttons are greyed out while Kodi is on it, and rules do not follow Kodi.
+- Synced lyrics follow a song or a music video on Kodi; the title of a film, an episode or a channel is never looked up.
+- Kodi's web server has no encryption by default, so the password is readable on your network: use one you use nowhere else.
+  PhoneBox speaks http only and refuses an address outside your local network.
+
 **Camera** shows an IP camera that streams over RTSP. Add it in **Settings › General › Cameras** with a name and its
 RTSP address (`rtsp://user:password@192.168.1.20:554/…`; the camera's manual or app has the exact path), then pick it
 in the widget. The agent pulls the stream with [ffmpeg](https://ffmpeg.org), which you install: `winget install
@@ -191,6 +203,10 @@ Gyan.FFmpeg` on Windows, `brew install ffmpeg` on macOS, your distribution's `ff
 PhoneBox afterwards so it finds ffmpeg in PATH, or enter ffmpeg's full path in the same card. A camera runs only while
 a Camera widget for it is on the phone's screen, at 5 frames a second by default; pick 1 to 10 next to the camera (smoother costs more CPU on the PC and more data to the phone), and expect a short delay. Choose
 **UDP** for a camera that doesn't stream over TCP. At most 4 cameras play at the same time.
+
+If the camera speaks ONVIF, you don't need to know its path: press **Search the network** in its row and choose it (or
+type its address, such as `192.168.1.20`), press **Ask the camera…**, enter its user name and password, and choose a
+stream. That fills the address field; press **Save**. ONVIF often has to be switched on in the camera's own app first.
 
 With the widget's **Tap to enlarge** option (off by default), a tap shows that camera over the whole page and a
 second tap, Back or Escape puts the page back as it was. While one camera is enlarged, the other Camera widgets on the
@@ -315,7 +331,9 @@ like every other sender (see [Webhooks](#webhooks)). Cover art is off until you 
 servers (a pushed cover address is only ever loaded from those hosts; anything else falls back to the collector's icon);
 with it off only the icons the collector pushes show. The widget's sections — chart, hardware, lows, play-time
 board, game picker — can
-each be turned off, and the play-time board starts on the last 7 days or on the total, your choice.
+each be turned off, and the play-time board starts on the last 7 days or on the total, your choice. On Windows, the
+widget can also switch its **FPS source** to **RivaTuner Statistics Server (Windows, read-only)** to measure chosen
+stretches of gameplay with a 60-second chart and **Measure / Pause / New** buttons; see [RTSS FPS source](RTSS.md).
 
 Starting a game from the phone is off by default: turn on **Let the phone start games** in the widget's options. Each
 Game library widget decides for itself: for a Steam game or a game found outside Steam, the agent checks the option
@@ -373,6 +391,10 @@ when it asks for attention** in the card's settings to leave it out of the rotat
 of the time, for example a reminder that should replace a CPU stat only while something is missing. A card that
 shows a web page by address gets no `phonebox` object, so it cannot ask, and its settings do not offer the option.
 Outside a stack, the call does nothing.
+
+A **Now playing** card has the same choice as **Only while something plays**: it comes to the front when something plays
+on the computer or the phone (whichever its Source shows), holds the rotation, and leaves a minute after it stops, so a
+pause doesn't take the play button away.
 
 **CodexBar** is an optional source: install its `codexbar` CLI on the computer and the agent reads `usage --json` every 3 minutes, only while something reads the quotas: an AI quotas, CodexBar or Quota ring widget, a Clock with its status line, a pet that reacts to quotas or a Custom HTML widget on an enabled page, an enabled quota rule, or a request for `/api/quotas` (the settings page, a script) in the last 10 minutes. A script that asks now and then keeps it running; the first answer after a quiet time may be the last kept reading or empty, and the CLI runs at once (never sooner than 3 minutes after its last run, 1 after a failure). With nothing reading, its last reading is dropped. On Windows, PhoneBox checks `codexbar-cli.exe` on `PATH`, then `%LOCALAPPDATA%\Programs\CodexBar\codexbar-cli.exe` (the default [Win-CodexBar](https://github.com/nesszer/Win-CodexBar) installer location; `codexbar.exe` is the tray app and is not started). PhoneBox asks Win-CodexBar for its enabled providers and reads each one except Claude, whose quota always comes from PhoneBox's own read-only reader.
 The CodexBar template and quota widget can show every provider reported by the CLI, with configurable provider rotation.
@@ -583,6 +605,9 @@ calls `fn` with each update (and `phonebox.data` holds the latest), `phonebox.go
 `phonebox.run('shortcut-id')` runs a shortcut, `phonebox.run('shortcut-id', 37)` sends it a number, for a key
 that takes one ([Numbers for a shortcut](#numbers-for-a-shortcut)), and in a Smart Stack `phonebox.attention(true)`
 asks the stack to show the card and `phonebox.attention(false)` lets it go (see **Smart Stack** above).
+`phonebox.on('online', fn)` tells with `true` or `false` whether the computer answers, so a page can show that it sleeps.
+With the widget's **Can wake the computer** option on (off by default), `phonebox.wake()` then does what the panel's *Wake
+the PC* button does, with the same 10 seconds between two tries. It needs a tap in the widget: call it from a click, or at the end of a hold.
 Push callbacks still receive the whole current map, even when only one key changes. Inside the callback, compare
 the `item.at` timestamp for the key you display before redrawing it; handle deletion too. If your producer can
 send multiple values in the same millisecond, compare the value as well (timestamps can match). The panel sends a
@@ -702,7 +727,8 @@ in the computer's browser. More in [TRELLO.md](TRELLO.md).
 With its **Source** option set to **GitHub**, the widget shows the task lists (`- [ ]`) of your open GitHub issues that carry a
 label (`phonebox` unless you change it) in the repositories you list. Swipe its title bar, or tap ‹ and ›, for the next
 issue; tap the title to choose one. The agent reads them with `gh` every 3 minutes, only while such a widget is on an
-enabled page, and never changes anything. Titles and tasks can come from private repositories. More in
+enabled page. It changes nothing on GitHub unless you turn on **Tick tasks from the phone**, off by default: a tap on a
+task then ticks it in the issue. Titles and tasks can come from private repositories. More in
 [GITHUB-TASKS.md](GITHUB-TASKS.md).
 
 ### Gitea
@@ -717,9 +743,10 @@ author, draft state and CI state, never the server's address, the token or a lin
 
 The **Mail** widget shows how many messages are unread in each of your IMAP accounts and folders. Add the accounts in
 **Settings › General › Mail** (for Gmail and most providers, with an app password) and press **Test**. The agent signs in
-over TLS and asks the server for the unread counts only, every 2 minutes while a widget or an enabled **there is unread
-mail** rule uses the account; it never opens a folder or marks anything read. The phone gets account and folder names,
-counts, each account's state, the kind of a failure and when it was counted. More in [MAIL.md](MAIL.md).
+over TLS and asks the server for the unread counts, every 2 minutes while a widget or an enabled **there is unread mail**
+rule uses the account; it never marks anything read. The phone gets account and folder names, counts, each account's
+state, the kind of a failure and when it was counted. The widget's option **Show the latest unread senders and subjects**
+(off by default) adds who sent the newest unread messages and their subjects, for anyone who sees the phone to read. More in [MAIL.md](MAIL.md).
 
 ### Computer time
 
@@ -765,6 +792,13 @@ printer in LAN mode. Press **Test** to pin the printer's certificate and again t
 agent connects to a printer only while a widget shows it. The widget's **Camera** option shows the printer's camera as
 well (on the X1, H2, P2S and X2D series, with LAN Mode Liveview on the printer and ffmpeg on the computer, and on the A1
 and P1 series without either): a picture now and then, or live pictures. More in [BAMBU.md](BAMBU.md).
+
+### Checklist streaks
+
+A **Checklist** with **Untick everything every day** can also count, for each item, the days in a row it was ticked:
+turn on **Show streaks**. A wide enough card adds the last 14 days, filled when the item was ticked. A day turns at the
+computer's midnight, when the ticks clear. Each phone ticks and counts for itself, and a day on which the panel was off
+counts as missed. Today only breaks a streak once it is over.
 
 ### GitHub tasks
 
@@ -817,6 +851,16 @@ and fills the pair without them. The settings preview keeps the widget in place,
 Inside a **Smart Stack** the option does nothing: a widget in a stack is not placed on the page by itself, so there are no
 cells to hand over, and the stack keeps showing it.
 
+## CPU temperature and power
+
+On Windows these two come from another program on the computer: **LibreHardwareMonitor** with **Options → Remote Web
+Server → Run** on, or **MSI Afterburner** while it runs, if it monitors the CPU temperature and power. As long as
+LibreHardwareMonitor's web server answers, only it is used, also when it has no such sensor on this computer: then switch
+that server off to use Afterburner. While there is no reading, a tile says which programs can give one. On Linux and macOS
+no other program is needed: Linux gives the temperature where the kernel has a sensor for the CPU,
+and the power where the agent may read it; a Mac with Apple
+silicon and macOS 14 or later gives the temperature only, so its power tile stays empty.
+
 ## CPU clock
 
 On Windows, enable **Options → Remote Web Server → Run** in LibreHardwareMonitor.
@@ -825,6 +869,14 @@ in the current sample, **CPU clock (avg)** for the mean across reporting cores, 
 **CPU core clock** and enter the **Core number** shown in CPU details. To compare
 individual cores, add one widget per core. Readings are in GHz. Missing readings show
 a dash and clear the affected history.
+
+## Any sensor of LibreHardwareMonitor
+
+A case fan, the water temperature, a voltage: with LibreHardwareMonitor's web server on (see *CPU clock*), choose the
+metric **Any sensor (LibreHardwareMonitor)** in a **Metric tile**, **Gauge** or **Chart** and pick one under **Sensor**. The
+list is grouped by hardware, and the search looks in both names. The tile takes the sensor's own name; one chart shows one
+sensor, beside any of its other series. The phone gets only the sensors you picked. A sensor that stops reporting shows a
+dash. Windows only.
 
 ## Synced lyrics
 
@@ -839,6 +891,18 @@ and *Timing offset per player*, and shows nothing for untimed lyrics. Then the a
 is on an enabled page, and sends the title, artist, album and length, nothing about you. Answers stay in memory, never on disk; after a failure the agent
 leaves LRCLIB alone for a while (1 minute, doubling up to 30, or as long as LRCLIB asks; when LRCLIB could not be
 reached at all, 15 seconds, doubling up to 5 minutes).
+
+**Your own lyrics** come first, and need no lookup: enter a folder with `.lrc` files in **Settings › General**, card *Now
+playing* (it is looked through with its subfolders). A file is found by its name, `Artist - Title.lrc` (also with a track number in
+front, or as `Title - Artist`), or by the title alone when the artist is one of its folders, as in `Artist/Album/03 Title.lrc`,
+or stands in the file (`[ar:…]`). Capitals, accents and additions such as *(2011 Remaster)* don't matter. A song without a
+file goes to LRCLIB, if the widget's lookup is on. The agent only reads `.lrc` files inside that folder, up to 20,000 of them;
+the phone gets the words, never the folder's or the file's name.
+
+**Your own LRCLIB server** (same card): the `https` address of a server that answers like LRCLIB, for example one you run
+yourself where `lrclib.net` is slow. The widgets with the lookup on then ask that server, and `lrclib.net` is not asked at
+all. An address that can't be used (`http`, or with a user name) is reported there, and nothing is looked up until it is
+corrected.
 
 Songs without timed lyrics show their plain lyrics, unless you turn that off. A player that reports no position (no
 timeline in Now playing) gets the words as a page, with a note that the lines can't follow the song. Apple Music in Chrome on
@@ -889,7 +953,8 @@ section.
   you added last come first under **Recently used** (kept in this browser). Click a widget to add it in the first free
   spot, or drag it onto the canvas to place it on the cell you drop it on (it moves in at an edge, shrinks toward its
   minimum size when it has to, and is refused on a taken cell). `/` jumps to the search; the arrow keys move over the list.
-  Drop a widget onto another of the same size to swap their positions.
+  Drop a widget onto another of the same size to swap their positions. Two of different sizes change places too when they
+  stand in one row with the same height, or in one column with the same width.
   The canvas comes first: above it a single row holds the page's icon, name, **Shown** and **Home page**, and **Page settings**
   opens the rest (move the page, **Replace with template**, duplicate, export, **Clear**, delete, **Back home after**, the
   photo background and the page appearance). Below the canvas the inspector and the widget list sit side by side, the list
@@ -952,7 +1017,7 @@ section.
   whenever the room is dark (light sensor), when the computer is unreachable, and a hand near the phone to wake it; theme and accent colour, the album art tint (*Off*, *Subtle*, *Vivid* or *Immersive*, see [Appearance](APPEARANCE.md#album-art-tint); a page can have its own in **Page appearance**), orientation (landscape, portrait or follow the phone; how a page looks upright is set in **Pages**), clock seconds,
   vibration, including the **Completion vibration pattern** and **Completion vibration strength** in Display.
   Android phones can play the selected pattern at their normal strength, with adjustable strength on compatible models.
-  Display also controls the message when a session finishes and how long it stays (3 to 30 seconds, or until tapped), volume-key paging and brightness that follows the room (light sensor); [OLED burn-in protection](#appearance); [page switching](#rules) (home page, countdown, back home after);
+  Display also controls the message when a session finishes and how long it stays (3 to 30 seconds, or until tapped), whether a tap on it brings the session's window (its terminal or editor) to the front on a Windows computer or a Mac (off by default; on a Mac it needs the Accessibility permission for PhoneBoxAgent, macOS asks once whether it may control System Events, and a window on another desktop (Space) or in full screen is not seen: another window of the app comes up instead, or, with none, the tap says the window was not found; not for Codex, whose sessions don't tell their process, nor inside WSL or tmux), volume-key paging and brightness that follows the room (light sensor); [OLED burn-in protection](#appearance); [page switching](#rules) (home page, countdown, back home after);
   kiosk options (screen pinning, the panel as the phone's home screen so it starts after a reboot, open an app's call screen
   when it rings over the panel (internet calls such as Telegram or WhatsApp; needs Notification access on the phone), keep the phone
   awake on the charger (or let it sleep when the computer is gone: [power standby](#power-standby)), open the
@@ -980,6 +1045,7 @@ section.
   card's size, so every phone shows it. It works over USB and over Wi-Fi with the paired phone, not from a browser panel.
   An automatic upright layout repacks from the new size; a page with its own upright layout keeps it unchanged. A card left
   off landscape is not shown, so it cannot be edited here.
+- **High contrast** (**Display**, below **E-ink screen**, off by default): with E-ink screen on and the White theme, cards and keys get thick black outlines on plain white, a pressed key turns black, tracks and dials get a black outline, charts a thicker line without the pale fill, and the approval card a solid Allow, an outlined Deny and a solid risk label, each with its own sign. Colours stay, but solid. Other themes don't change.
 - **New Year fireworks** (**Display**, on by default): at midnight on 1 January the panel plays a one-minute fireworks show over the pages, with the new year in large digits. It takes no touch, plays once a year, and stays off the night screen, AOD, e-ink and reduced motion; turn it off for a panel that is on screen in a stream or a recording.
 - **Photo frame** (in General): the Photo frame widget shows a folder on this computer, or one album of an Immich
   server: enter its address and an API key with the `album.read`, `asset.read` and `asset.view` permissions, press
@@ -1073,7 +1139,8 @@ not put the phone to sleep. Android's own screen-off timeout does the sleeping; 
 screen.
 
 When the computer is back, the agent wakes the phone and opens the panel. A swipe-only lock screen is dismissed, but
-only after a wake the agent started. If the phone is protected by a PIN, password or pattern, you still unlock it
+only after a wake the agent started; where Android's own command leaves it up (Huawei's EMUI), the agent sends the menu key
+once. If the phone is protected by a PIN, password or pattern, you still unlock it
 yourself.
 
 Standby only acts on the USB phone you chose under **Phone connection**. While it is on,
@@ -1194,6 +1261,14 @@ These are ordinary tools, so the keys are the same on any Arch and Hyprland setu
 | Lock | `loginctl` | `lock-session` (your locker has to be listening for it) |
 
 Mute is the built-in key (`builtin:mute`), and a web address as the command opens that page in the default browser.
+`builtin:notify-sound` is a key for **Sound when a notification arrives**, on every system: it is lit while the sound is
+on and a tap switches it; with `on` or `off` as its arguments it only sets it. A rule can run it like any other key; it does so
+once, also with *while active*, and leaves the setting as it is afterwards.
+
+`builtin:phone-mic-power` (Windows) does the same for the **phone mic**: a tap starts or stops recording, `on` and `off` set
+it. Off really ends the recording on the phone, so Android's microphone sign goes away, which `builtin:phone-mic` (mute)
+doesn't do. Add such a key to an **audio profile's actions** to switch the phone mic together with the outputs. The mic has
+to be set up once in Settings first.
 
 The arguments go to the program as they are and are not read by a shell, so a pipe or a `$(...)` belongs in a small
 script that the key runs. This one copies a region of the screen to the clipboard; it stops if the selection is cancelled
@@ -1809,12 +1884,14 @@ curl -X POST http://127.0.0.1:8765/api/refresh                                  
 | `items` | A list (strings or `{label, value, level}`) for the list style. |
 | `ttl` | Seconds until the value disappears (also `?ttl=`). |
 
-Notifications take `title`, `text`, `level`, `vibrate`, `sound`, `seconds`, `wake` (light up the night screen) and `page`.
+Notifications take `title`, `text`, `level`, `vibrate` (`true` or `false` wins over **Settings › Display › When a notification arrives**), `sound`, `seconds`, `wake` (light up the night screen) and `page`.
 `sound` set to `true` plays the chime and `false` keeps it silent; without it, **Settings › General › Display › Sound when
 a notification arrives** (off by default) decides. A rule that sends a notification has a **Sound** box that does the
 same as `true`. The option covers every notification the panel shows, Slack's included. The night screen stays silent
 either way, a panel that is paused or hidden doesn't chime, and notifications that arrive together chime once.
-The tone is the one chosen next to that option.
+The tone is the one chosen next to that option. `sound` also takes the name of a tone (`beeps`, `rising`, `falling`,
+`dingdong` or `bell`), so a warning can sound different from the rest; that notification then plays it even with the
+option off. Any other text counts as no `sound` at all.
 
 A notification can also be **spoken**, once **Settings › General › Display › Let notifications speak** is on. It is off
 by default: anyone with the webhook key can send a notification, and the phone's text-to-speech may use an online voice.
@@ -1886,6 +1963,13 @@ Every rule can also be limited to **some days** and **some hours**, act only whe
 **hold** for N seconds after its condition ends (it stays active, so a page or a pushed value stays too; without a hold a
 rule ends 4 s after its condition), **rest** for a while before acting again, and has a **priority** and its own
 **countdown** for page switches.
+
+**Night screen, and the phone's screen off.** *Show the night screen* lasts as long as the rule holds, for example while you
+are away from the keyboard for 5 minutes. **Also turn the phone's screen off** (off by default) sends the phone chosen in
+**Phone to use** to sleep too, over USB only: over Wi-Fi a sleeping phone may drop its connection, so there it keeps the night
+screen. When the rule ends, PhoneBox wakes the phone with the panel in front, but only if it put the phone to sleep itself
+and it is still asleep; a PIN, pattern or password still asks. While the computer is locked and the phone
+follows its lock, it is woken after the unlock.
 
 <a id="a-website-in-front"></a>**A website in front.** Write the address as the browser shows it. `example.com` also covers its subdomains, one word such
 as `github` matches that part of the address's host, and `github.com/pulls` only the pages below it. Another port is another site:
@@ -2072,8 +2156,8 @@ Bytes are hexadecimal, offsets start at zero and unspecified bytes are zero.
   the phone asks for a widget's output and never sees the command.
 - The phone's writes into the settings are narrow ones, each into one widget: a Note's text, a Checklist's items (one
   item at a time, checked against the settings version and the item the phone showed; the list is saved back the way
-  the panel shows it, each item trimmed and empty lines dropped) and a Discord widget's
-  favourites.
+  the panel shows it, each item trimmed and empty lines dropped), a Discord widget's
+  favourites, and an All apps widget's *Apps shown first* (★ in the widget; only apps the computer listed itself).
 - `config.json` (with the Wi-Fi, webhook and Home Assistant keys), its backup and the pushed data are readable only by
   your user on macOS and Linux (0600); on Windows they live in your profile folder.
 - Webhooks from other machines need the separate webhook key, which cannot open the phone API and can be replaced
